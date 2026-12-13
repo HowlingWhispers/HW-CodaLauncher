@@ -30,7 +30,7 @@ public partial class MainWindow : Window
     private BurrowVersion? _version;
     private string _message = "";
     private int? _percent;
-    private bool _working, _running, _trouble, _needsRank;
+    private bool _working, _running, _trouble, _needsRank, _needsJoin;
 
     public MainWindow(bool resumePlayOnReady = false)
     {
@@ -99,7 +99,7 @@ public partial class MainWindow : Window
                     break;
                 case "signOut":
                     if (_running || _working || _signingIn is not null) break;
-                    _door.SignOut(); _needsRank = _trouble = false;
+                    _door.SignOut(); _needsRank = _needsJoin = _trouble = false;
                     Show("You are signed out.");
                     break;
                 case "openDiscord":
@@ -167,7 +167,7 @@ public partial class MainWindow : Window
         _signingIn = signingIn;
         try
         {
-            _trouble = _needsRank = false;
+            _trouble = _needsRank = _needsJoin = false;
             Show("Say yes to Brumm at Discord, in your browser. Then come back here.");
             var door = await _door.SignInAsync(OpenInBrowser, signingIn.Token);
             _signingIn = null;
@@ -184,6 +184,7 @@ public partial class MainWindow : Window
     private bool Told(DoorResult door)
     {
         _needsRank = door.Answer is DoorAnswer.Guest or DoorAnswer.NoRank;
+        _needsJoin = door.Answer == DoorAnswer.Guest;           // not on our Discord yet
         _trouble = door.Answer != DoorAnswer.In;
         _logs.Add("The door: " + door.Answer);
         Show(door.Message);
@@ -245,6 +246,7 @@ public partial class MainWindow : Window
         signedIn = _door.SignedIn,
         signingIn = _signingIn is not null,
         needsRank = _needsRank,
+        needsJoin = _needsJoin,
         name = _door.Name,
         oldMinecraft = AppPaths.OldMinecraftFiles is not null
     });

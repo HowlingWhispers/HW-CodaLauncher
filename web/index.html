@@ -3,211 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
 <title>CodaLauncher</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<script>
-// Before anything paints: the launcher passes the saved profile's theme in the address.
-// Without it (an older host), the last theme this page showed is used. render() corrects either.
-(function(){
-  var frontier=/[?&]theme=frontier(&|$)/.test(location.search);
-  if(!frontier&&location.search.indexOf('theme=')<0){try{frontier=localStorage.getItem('coda-theme')==='frontier';}catch(e){}}
-  if(frontier)document.body.classList.add('theme-frontier');
-})();
-</script>
-<div class="shell">
 <aside>
   <div class="brand"><div class="mark"><img src="assets/art/coda.png" alt=""></div><div><b>CODA</b><small>Howling Whispers</small></div></div>
-  <div class="profile-picker" role="radiogroup" aria-label="Profile">
-    <span class="picker-label">PROFILE</span>
-    <button type="button" class="profile-card" data-profile="classic-stable" role="radio" aria-checked="false"><i class="profile-icon moon" aria-hidden="true"></i><span>Classic<small>Stable · main saves</small></span></button>
-    <button type="button" class="profile-card" data-profile="classic-nightly" role="radio" aria-checked="false"><i class="profile-icon stars" aria-hidden="true"></i><span>Classic<small>Nightly · test saves</small></span></button>
-    <button type="button" class="profile-card" data-profile="frontier" role="radio" aria-checked="false"><i class="profile-icon tent" aria-hidden="true"></i><span>Frontier<small>Nightly · settlements</small></span></button>
-  </div>
-  <div class="channel-switch" role="group" aria-label="H.O.W.L. release channel" hidden>
-    <button type="button" class="channel active" data-channel="stable" aria-pressed="true">Stable</button>
-    <button type="button" class="channel" data-channel="nightly" aria-pressed="false">Nightly</button>
-  </div>
-  <p class="channel-note" id="channel-note" hidden>Main profile and saves.</p>
-  <nav aria-label="Main navigation">
-    <button class="nav active" data-view="home">⌂ <span>Home</span></button>
-    <button class="nav" data-view="addons">◇ <span>Library</span></button>
-    <button class="nav" data-view="worlds">◉ <span>Worlds</span></button>
-    <button class="nav" data-view="settings">⚙ <span>Settings</span></button>
-    <button class="nav" data-view="logs">≡ <span>Logs</span></button>
-  </nav>
+  <span class="label">GAMES</span>
+  <button class="nav active" data-view="game"><i class="burrow-icon" aria-hidden="true"></i><span>Project Burrow<small id="installed">Not installed yet</small></span></button>
   <div class="foot">
-    <button class="nav account-nav" data-view="profile" type="button">◉ <span>Profile / Account</span></button>
-    <span id="feed-pill" class="pill online">NEWS INCLUDED</span><small id="version">CodaLauncher</small>
+    <button class="nav" data-view="log"><span>Log</span></button>
+    <small id="version">CodaLauncher</small>
   </div>
 </aside>
-
 <main>
-<div id="launcher-update-notice" class="launcher-update-notice" role="status" aria-live="polite" hidden>
-  <div><b>UPDATE AVAILABLE</b><p id="launcher-update-copy"></p></div>
-  <button id="update-launcher" class="save">UPDATE LAUNCHER</button>
-</div>
-<section class="view active" id="home">
-  <div class="play-mode-selector" hidden><label for="play-mode">Play mode</label><select id="play-mode"><option value="classic">H.O.W.L. Classic</option><option value="frontier">H.O.W.L. Frontier (Nightly)</option></select><small id="play-mode-description">Your existing collection and worlds.</small></div>
-  <header><div><em>CODA CONTROL CENTER</em><h1 id="home-heading">Ready when you are.</h1></div><button id="refresh" class="quiet">↻ Refresh</button></header>
-  <div class="hero">
-    <!-- Original pixel art made for CodaLauncher (no Mojang assets). Each profile has its own scene. -->
-    <div class="scene" aria-hidden="true">
-      <img class="scene-art classic-scene" src="assets/art/classic-scene.png" alt="">
-      <img class="scene-art frontier-scene" src="assets/art/frontier-scene.png" alt="">
-      <i class="scene-glow"></i><i class="scene-snow"></i>
-    </div>
-    <div class="hero-copy">
-      <em>H.O.W.L.  /  MINECRAFT</em>
-      <h2 id="hero-title">Checking your installation</h2>
-      <p id="loader-summary">Coda is reading the local profile and release information.</p>
-    </div>
-    <div class="coda"><img class="coda-face" src="assets/art/coda.png" alt="Coda"><div class="coda-says"><b>Coda</b><small id="coda-status">clipboard online</small></div></div>
+  <div id="launcher-update" class="notice" role="status" hidden>
+    <p>There is a new CodaLauncher: <b id="launcher-update-version"></b></p>
+    <button id="update-launcher">Update launcher</button>
   </div>
-  <section class="play-bar" aria-label="Play">
-    <button id="play" class="play">INSTALL &amp; PLAY ▶</button>
-    <div class="play-status">
-      <div id="launch-message" role="status" aria-live="polite">Ready when you are.</div>
-      <div id="play-progress" class="xp-bar" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <ol class="play-steps"><li>Check launcher</li><li>Prepare H.O.W.L. and mods</li><li>Start Minecraft</li></ol>
+  <section class="view" id="game">
+    <div class="hero">
+      <div class="title"><h1>Project Burrow</h1><p>Dig, build and get lost on a whole planet. Alone or with friends.</p></div>
+      <img class="coda" src="assets/art/coda.png" alt="Coda">
     </div>
-    <button id="open-loader" class="quiet">Open files</button>
+    <div class="play-bar">
+      <button id="play" class="play" disabled>PLAY</button>
+      <div class="status">
+        <p id="message" role="status" aria-live="polite">Waking up…</p>
+        <div id="bar" class="bar" hidden><i id="bar-fill"></i></div>
+      </div>
+    </div>
+    <h2 id="news-title" hidden>What is new</h2>
+    <div id="news" class="news"></div>
+    <div id="old-minecraft" class="notice quiet" hidden>
+      <p>The Minecraft games are no longer in this launcher. Your worlds are still on this PC, nothing was deleted.</p>
+      <button id="open-old-minecraft">Show the files</button>
+    </div>
   </section>
-  <section class="panel mods-hotbar" aria-labelledby="hotbar-title">
-    <div class="panel-head"><div><b id="hotbar-title">In this profile</b><small id="hotbar-note">Mods Coda found in the active profile.</small></div><span id="hotbar-count" class="pill"></span></div>
-    <div id="home-mods" class="hotbar" role="list"></div>
+  <section class="view" id="log" hidden>
+    <h2>Log</h2>
+    <p>If something goes wrong, copy this and send it along.</p>
+    <p class="row"><button id="copy-log">Copy the log</button><button id="open-game-folder">Open the game's folder</button><span id="log-copied" role="status"></span></p>
+    <pre id="log-lines"></pre>
   </section>
-  <details class="home-details">
-    <summary>Details: versions, safety and what Play does</summary>
-  <div class="panel trust-panel">
-    <div class="verification-moon" role="img" aria-label="Verified distribution status unavailable until the signed manifest system ships">
-      <svg class="moon-classic" viewBox="0 0 140 140" aria-hidden="true">
-        <circle cx="70" cy="70" r="54" fill="none" stroke="#335165" stroke-width="3"/>
-        <circle cx="70" cy="70" r="50" fill="#172b3c"/>
-        <path d="M70 21 A49 49 0 1 1 70 119 A35 49 0 1 0 70 21" fill="#eefcff" opacity=".78"/>
-      </svg>
-      <svg class="moon-pixel" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
-        <rect x="4" width="4" height="1" fill="#efe6c8"/><rect x="2" y="1" width="8" height="1" fill="#efe6c8"/><rect x="1" y="2" width="10" height="2" fill="#efe6c8"/><rect y="4" width="12" height="4" fill="#efe6c8"/><rect x="1" y="8" width="10" height="2" fill="#efe6c8"/><rect x="2" y="10" width="8" height="1" fill="#efe6c8"/><rect x="4" y="11" width="4" height="1" fill="#efe6c8"/>
-        <g fill="#3a4266"><rect y="4" width="3" height="4"/><rect x="1" y="2" width="2" height="2"/><rect x="1" y="8" width="2" height="2"/><rect x="2" y="1" width="2" height="1"/><rect x="2" y="10" width="2" height="1"/></g>
-      </svg>
-      <b id="verification-label">NOT SIGNED</b>
-      <small id="verification-detail">Distribution trust</small>
-    </div>
-    <div class="trust-copy">
-      <div class="chips"><span id="loader-chip">HOWL checking…</span><span id="pack-chip">BASE PACK checking…</span><span id="mod-chip">0 mods</span></div>
-      <p class="build-details" id="build-details">Minecraft 26.4 Snapshot 3</p>
-    </div>
-  </div>
-  <div class="status-columns">
-    <div class="panel">
-      <h3>When you press Play</h3>
-      <p class="panel-intro">Actual launcher checks, not simulated progress.</p>
-      <div class="check-row"><b>1 · Check launcher update</b><small id="step-launcher">Checking for a published update.</small></div>
-      <div class="check-row"><b>2 · Prepare H.O.W.L. and content</b><small id="step-content">Checking installed versions and required components.</small></div>
-      <div class="check-row"><b>3 · Start Minecraft</b><small id="step-play">Local test or official Minecraft Launcher.</small></div>
-      <div class="version-strip"><b>H.O.W.L. versions</b><div id="loader-versions" aria-live="polite"></div><small id="loader-update-result">Update check has not completed yet.</small></div>
-    </div>
-    <div class="panel">
-      <h3>Safety</h3>
-      <p class="panel-intro">What the launcher can establish today.</p>
-      <div class="check-row"><b>Distribution signature</b><small class="caution">Not yet implemented. Release metadata is not a cryptographic trust proof.</small></div>
-      <div class="check-row"><b>Installed H.O.W.L.</b><small id="safety-loader">Checking local status.</small></div>
-      <div class="check-row"><b>Your own files</b><small>Existing user files are preserved and not silently replaced.</small></div>
-      <div class="check-row"><b>Active profile</b><small id="safety-profile">Stable (main saves)</small></div>
-    </div>
-  </div>
-  </details>
-  <div class="section-title"><div><em>FROM CODA'S DESK</em><h3>News</h3></div><small id="feed-note"></small></div>
-  <div id="news" class="news"></div>
-</section>
-
-<section class="view" id="addons">
-  <header><div><em>CODA'S ADD-ON SHELF</em><h1>Library</h1><small class="header-note">Mods, world data and resource packs, all in one place.</small></div></header>
-  <div class="addon-tabs" role="tablist" aria-label="Add-on categories">
-    <button class="addon-tab active" type="button" data-addon="mods" role="tab" aria-selected="true" aria-controls="mods">Mods</button>
-    <button class="addon-tab" type="button" data-addon="datapacks" role="tab" aria-selected="false" aria-controls="datapacks">Data Packs</button>
-    <button class="addon-tab" type="button" data-addon="resourcepacks" role="tab" aria-selected="false" aria-controls="resourcepacks">Resource Packs</button>
-  </div>
-  <div class="addon-panel active" id="mods" role="tabpanel">
-  <div class="panel"><div class="panel-head"><div><b>HOWL mod shelf</b><small>Coda reads the active Minecraft profile's single mods folder.</small></div><div class="actions"><button id="refresh-mods" class="quiet" type="button">↻ REFRESH MODS</button><button id="open-mods-folder" class="quiet" type="button">OPEN MODS FOLDER</button><span id="mods-count" class="pill"></span></div></div><p class="mod-help">H.O.W.L., Coda Companion, HW Essentials, required resources and declared official mods are managed automatically. Nightly also installs Sorting Pipes. Other mods install only when you choose them.</p><div id="optional-mods" class="optional-mods" aria-live="polite"></div><div id="mod-action-result" class="mod-action-result" role="status" aria-live="polite"></div><h3 class="installed-mod-heading">Installed JARs</h3><div id="mods-list"></div><small class="header-note">Recognized means the JAR metadata is readable, not that Minecraft confirmed loading it. Uninstalling a mod does not erase its world data.</small></div>
-</div>
-
-<div class="addon-panel" id="datapacks" role="tabpanel" hidden>
-  <header><div><em>WORLD CONTENT</em><h2>Data Packs</h2></div></header>
-  <div class="packs-intro">
-    <div><b>World data and managed content</b><small>HOWL Base is a managed content bundle. Installable Minecraft data packs will also appear here when available.</small></div>
-    <span class="pill">1 PACK</span>
-  </div>
-  <div id="packs-list" class="pack-grid"></div>
-  <article id="nightly-quiet-card" class="pack-card" hidden>
-    <div class="pack-top"><div><em>NIGHTLY WORLD GENERATION</em><h3>HW Quiet Underground</h3></div><span id="nightly-quiet-status" class="pill">Checking…</span></div>
-    <p>Much rarer giant caves and ravines. Only affects brand-new Nightly worlds, never existing saves.</p>
-    <div class="managed-label">Optional world-generation preset for future worlds. Not installed or updated automatically. Existing worlds are never changed.</div><div class="mod-actions" style="margin-top:13px"><button id="quiet-install" class="quiet quiet-addon-action" type="button">INSTALL / UPDATE</button><button id="quiet-uninstall" class="quiet quiet-addon-action uninstall" type="button">UNINSTALL</button></div>
-  </article>
-</div>
-
-<div class="addon-panel" id="resourcepacks" role="tabpanel" hidden>
-  <header><div><em>CODA'S ART CABINET</em><h2>Resource Packs</h2></div></header>
-  <div class="packs-intro">
-    <div><b>Visuals, music, menus, and presentation</b><small>Required resources follow their Packs automatically. Coda handles the paperwork.</small></div>
-    <span class="pill">1 RESOURCEPACK</span>
-  </div>
-  <div id="resourcepacks-list" class="pack-grid"></div>
-</div>
-</section>
-
-<section class="view" id="worlds">
-  <header><div><em>YOUR MINECRAFT WORLDS</em><h1>Worlds</h1><small class="header-note">View the active profile's local saves. Nothing is modified from this screen.</small></div><button id="open-worlds-folder" class="quiet" type="button">Open worlds folder</button></header>
-  <div class="panel">
-    <div class="panel-head"><div><b>Saved worlds</b><small id="worlds-profile">Stable profile</small></div><span class="pill" id="worlds-count">Checking…</span></div>
-    <div id="worlds-list" class="worlds-list" aria-live="polite"><p>Checking saved worlds.</p></div>
-    <p class="panel-intro">Backup and rollback controls will be enabled after safe, tested save transactions are implemented.</p>
-  </div>
-</section>
-
-<section class="view" id="profile">
-  <header><div><em>HOWL IDENTITY</em><h1>Your profile</h1><small class="header-note">One Howling Whispers identity, wherever HOWL takes you.</small></div></header>
-  <div class="panel account-panel">
-    <h3>Minecraft account</h3>
-    <p id="account-status" role="status">Coda is checking your account paperwork.</p>
-    <p><b id="account-name">Not signed in</b> <small id="account-verified"></small></p>
-    <p id="account-storage"></p>
-    <div class="actions"><button id="account-signin" class="save">Sign in with Microsoft</button><button id="account-verify" class="quiet">Verify again</button><button id="account-signout" class="quiet">Sign out</button><button id="account-cancel" class="quiet" hidden>Cancel sign-in</button></div>
-    <p id="account-code" class="signin-code" hidden></p>
-    <p id="account-message" role="status" aria-live="polite"></p>
-    <label class="toggle"><div><b>Previously verified offline mode</b><small>Reserved for when direct Microsoft authentication returns. Use Settings → Local Test Mode for unverified testing instead.</small></div><input id="account-offline" type="checkbox"></label>
-    <small>Microsoft account tools in CodaLauncher are paused. Normally, the official Minecraft Launcher signs you in. For offline testing, enable Local Test Mode in Settings.</small>
-  </div>
-  <div class="cards">
-    <article><img class="profile-face" src="assets/coda-headshot.png" alt="Coda"><b>HOWL Avatar</b><small>Your HOWL face across supported Howling Whispers experiences.</small></article>
-    <article><label>HOWL Account</label><b id="p-cml">Not configured</b><small>Howling Whispers identity</small></article>
-    <article><label>Minecraft ownership</label><b id="p-mc">Not verified</b><small>Official ownership proof only</small></article>
-    <article><label>Discord</label><b id="p-discord">Not linked</b><small>Future /link discord home</small></article>
-  </div>
-</section>
-
-<section class="view" id="settings">
-  <header><div><em>CODA'S CLIPBOARD</em><h1>Settings</h1><small class="header-note">The useful knobs. Coda keeps the dangerous-looking ones out of your way.</small></div></header>
-  <div class="panel settings">
-    <label><span>H.O.W.L. folder override</span><input id="loader-path" type="text" placeholder="Leave blank for managed install"><small>Default: %APPDATA%\.howlingshispers\loader</small></label>
-    <label><span>Launcher feed URL</span><input id="feed-url" type="text" placeholder="https://thehowlingwhispers.com/launcher"><small>Defaults to https://thehowlingwhispers.com/launcher. CodaLauncher appends /api/feed automatically.</small></label>
-    <label><span>H.O.W.L. update channel</span><select id="update-channel"><option value="stable">Stable (recommended)</option><option value="nightly">Nightly (experimental)</option></select><small>Nightly updates the required H.O.W.L. runtime in a SEPARATE profile. The old BuildCraft prototype is RETIRED and must be uninstalled. Coda Wolf and Essentials are required; worldgen add-ons remain independent. It only supports local single-player. Your stable worlds and loader are untouched. Expect bugs.</small></label>
-    <div id="nightly-warning" class="coming" hidden><b>🐺 Coda's experimental workshop</b><small>Nightly uses its own world saves under .howlingshispers/nightly/minecraft. Use NEW test worlds. No shared play or Microsoft sign-in.</small></div>
-    <label class="toggle"><div><span>Local Test Mode</span><small>For developing menus without Microsoft sign-in. Uses the existing CodaPlayer local save identity; no authenticated multiplayer, friends, or shared services. Turn off to launch through the official Minecraft Launcher.</small></div><input id="local-test-mode" type="checkbox"></label>
-    <label class="toggle"><div><span>Close after PLAY</span><small>Only applies to direct Local Test Mode. Official Minecraft Launcher remains a separate window.</small></div><input id="close-after" type="checkbox"></label>
-    <div class="coming"><b>Managed install</b><small>Coda keeps the required runtime, resources and official mods current. Other mods remain under your control.</small></div>
-    <div class="settings-save-row"><button id="save" class="save" type="button">Save settings</button><span id="settings-save-result" class="settings-save-result" role="status" aria-live="polite" aria-atomic="true"></span></div>
-  </div>
-</section>
-
-<section class="view" id="logs">
-  <header><div><em>CODA'S PAPER TRAIL</em><h1>Logs</h1><small class="header-note">Something acting strange? This is where Coda leaves the paperwork.</small></div></header>
-  <div style="display:flex;align-items:center;gap:12px;margin:0 0 12px"><button id="copy-current-log" class="save" type="button">COPY CURRENT LOG</button><span id="copy-logs-status" role="status" aria-live="polite"></span></div>
-  <div class="terminal"><pre id="log-output">Nothing interesting has happened yet.</pre></div>
-</section>
 </main>
-</div>
 <script src="app.js"></script>
 </body>
 </html>

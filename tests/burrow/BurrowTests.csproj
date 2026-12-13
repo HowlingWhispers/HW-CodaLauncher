@@ -5,8 +5,5 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="../../OfficialMinecraftLauncher.cs" Link="OfficialMinecraftLauncher.cs"/>
-    <Compile Include="../accounts/OfficialLauncherTests.cs" Link="OfficialLauncherTests.cs"/>
-  </ItemGroup>
+  <ItemGroup><Compile Include="..\..\BurrowGame.cs" /></ItemGroup>
 </Project>

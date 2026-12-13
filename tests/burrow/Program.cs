@@ -1,0 +1,138 @@
+// Project Burrow's updates, with a made-up download page and a made-up key. `-- --live` also asks the real page.
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using HowlingWhispers.CodaLauncher;
+
+int bad = 0;
+void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
+
+if (args.Contains("--live"))
+{
+    string place = Path.Combine(Path.GetTempPath(), "burrow-live-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var live = await new BurrowGame(place).PrepareAsync((m, p) => { if (p is null or 0 or 100) Console.WriteLine($"      {m} {p}"); }, default);
+        Check(live.Updated && File.Exists(live.Executable), $"the real page gives version {live.Version.Version}, {live.Version.Size} bytes, with a good signature");
+        var again = await new BurrowGame(place).PrepareAsync((_, _) => { }, default);
+        Check(!again.Updated && !again.Offline, "the second time there is nothing to do");
+    }
+    finally { if (Directory.Exists(place)) Directory.Delete(place, true); }
+    return bad;
+}
+
+using var key = RSA.Create(2048);
+using var stranger = RSA.Create(2048);
+string root = Path.Combine(Path.GetTempPath(), "burrow-test-" + Guid.NewGuid().ToString("N"));
+var net = new Net();
+BurrowGame Game() => new(root, net, key.ExportSubjectPublicKeyInfoPem()) { CheckPatience = TimeSpan.FromSeconds(1), StallPatience = TimeSpan.FromSeconds(1) };
+byte[] one = Bytes(300_000, 1), two = Bytes(400_000, 2), three = Bytes(500_000, 3);
+
+byte[] Note(int number, string version, byte[] game, RSA? by = null, string? sha = null, long? size = null)
+{
+    var payload = JsonSerializer.SerializeToUtf8Bytes(new { schema = 1, number, version, size = size ?? game.Length, sha256 = sha ?? Convert.ToHexString(SHA256.HashData(game)).ToLowerInvariant(),
+        news = new[] { new { date = "2026-12-13", title = "T", text = "- a\n- b" } } });
+    return JsonSerializer.SerializeToUtf8Bytes(new { payload, signature = (by ?? key).SignData(payload, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1) });
+}
+async Task<(BurrowReady? Ready, string Error)> Try(BurrowGame? game = null)
+{
+    try { return (await (game ?? Game()).PrepareAsync((_, _) => { }, default), ""); }
+    catch (Exception error) when (error is IOException or InvalidDataException) { return (null, error.Message); }
+}
+bool Has(byte[] game) => File.Exists(Path.Combine(root, BurrowGame.FileName)) && File.ReadAllBytes(Path.Combine(root, BurrowGame.FileName)).AsSpan().SequenceEqual(game);
+
+try
+{
+    var r = await Try();
+    Check(r.Ready is null && r.Error.Contains("not there yet"), "nothing published yet: says so");
+
+    net.Note = Note(1, "0.1", one); net.Games["0.1"] = one;
+    int last = -1; bool up = true;
+    var first = await Game().PrepareAsync((_, p) => { if (p is { } x) { up &= x >= last; last = x; } }, default);
+    Check(first.Updated && Has(one) && up && last == 100, "installs the first version, and shows how far it is");
+    Check(first.Version.News.Single().Title == "T" && Game().FindInstalled()?.Version == "0.1", "brings the news along");
+
+    net.Asked.Clear(); r = await Try();
+    Check(r.Ready is { Updated: false, Offline: false } && net.Asked.Count == 1, "has it already: downloads nothing");
+
+    net.Note = Note(2, "0.2", two); net.Games["0.2"] = two;
+    r = await Try(); Check(r.Ready is { Updated: true, Version.Number: 2 } && Has(two), "updates to the next version");
+
+    using (new FileStream(Path.Combine(root, BurrowGame.FileName), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+    {
+        net.Note = Note(3, "0.3", three); net.Games["0.3"] = three;
+        r = await Try(); Check(r.Ready is { Updated: true } && Has(three), "updates while the old game is still open");
+    }
+
+    net.Note = Note(2, "0.2", two);
+    r = await Try(); Check(r.Ready is { Updated: false, Version.Number: 3 } && Has(three), "never goes back to an older version");
+
+    net.Note = Note(9, "0.9", one, by: stranger); net.Games["0.9"] = one;
+    r = await Try(); Check(r.Ready is { Offline: true, Version.Number: 3 } && Has(three), "signed by somebody else: refused, the old game still plays");
+
+    var changed = Note(9, "0.9", one); changed[40] ^= 1; net.Note = changed;
+    r = await Try(); Check(r.Ready is { Offline: true } && Has(three), "one letter changed in the note: refused");
+    foreach (var junk in new[] { "", "{}", "[]", "null", "<html>", "{\"payload\":1,\"signature\":2}", "{\"payload\":\"!\",\"signature\":\"\"}" })
+    {
+        net.Note = Encoding.UTF8.GetBytes(junk);
+        r = await Try(); Check(r.Ready is { Offline: true } && Has(three), "nonsense instead of a note is refused: " + junk);
+    }
+    net.Note = new byte[2_000_000];
+    r = await Try(); Check(r.Ready is { Offline: true }, "a note without end is refused");
+    foreach (string version in new[] { "../../evil", "1", "0.4/../0.3", "0.4\n" })
+    {
+        net.Note = Note(10, version, one);
+        r = await Try(); Check(r.Ready is { Offline: true } && Has(three), "a strange version name is refused: " + version.Trim());
+    }
+
+    net.Note = Note(4, "0.4", one);
+    net.Games["0.4"] = two; r = await Try(); Check(r.Ready is { Offline: true } && Has(three), "a game that is too long: refused");
+    net.Games["0.4"] = one[..1000]; r = await Try(); Check(r.Ready is { Offline: true } && Has(three), "half a game: refused");
+    var swapped = (byte[])one.Clone(); swapped[5]++; net.Games["0.4"] = swapped;
+    r = await Try(); Check(r.Ready is { Offline: true } && Has(three), "another game of the same length: refused");
+    net.Games.Remove("0.4"); r = await Try(); Check(r.Ready is { Offline: true } && Has(three), "the game is missing on the page: the old one still plays");
+    net.Games["0.4"] = one; net.Stall = true; r = await Try(); Check(r.Ready is { Offline: true } && Has(three), "the download stands still: gives up, the old one still plays"); net.Stall = false;
+    Check(!Directory.EnumerateFiles(root, "*.new").Any(), "and leaves no halves behind");
+
+    net.Down = true; r = await Try(); Check(r.Ready is { Offline: true } && Has(three), "no internet: the version that is here plays");
+    File.WriteAllBytes(Path.Combine(root, BurrowGame.FileName), Bytes(500_000, 8));
+    r = await Try(); Check(r.Ready is null, "no internet and a changed game: not started");
+    net.Down = false; net.Note = Note(3, "0.3", three);
+    r = await Try(); Check(r.Ready is { Updated: true } && Has(three), "a changed game is fetched again");
+    File.WriteAllText(Path.Combine(root, "installed.json"), "x");
+    r = await Try(); Check(r.Ready is not null && Has(three) && Game().FindInstalled()?.Number == 3, "a damaged note beside the game is mended");
+    Directory.Delete(root, true); net.Down = true;
+    r = await Try(); Check(r.Ready is null && r.Error.Contains("internet"), "no internet and no game: says so");
+    net.Down = false; net.Silent = true;
+    r = await Try(); Check(r.Ready is null && r.Error.Contains("internet"), "a page that never answers: gives up");
+}
+finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+Console.WriteLine(bad == 0 ? "All checks passed" : bad + " checks FAILED");
+return bad;
+
+static byte[] Bytes(int n, int seed) { var b = new byte[n]; new Random(seed).NextBytes(b); return b; }
+
+sealed class Net : HttpMessageHandler
+{
+    public byte[]? Note;
+    public Dictionary<string, byte[]> Games = [];
+    public List<string> Asked = [];
+    public bool Down, Silent, Stall;
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        string url = request.RequestUri!.AbsoluteUri;
+        Asked.Add(url);
+        if (Down) throw new HttpRequestException("no such host");
+        if (Silent) await Task.Delay(-1, ct);
+        byte[]? body = null;
+        if (url == BurrowGame.Downloads + "/latest/download/burrow.json") body = Note;
+        else if (url.StartsWith(BurrowGame.Downloads + "/download/v") && url.EndsWith("/" + BurrowGame.FileName)) Games.TryGetValue(url.Split('/')[^2][1..], out body);
+        if (body is null) return new(HttpStatusCode.NotFound);
+        return new(HttpStatusCode.OK) { Content = Stall && !url.EndsWith(".json") ? new StreamContent(new Stuck()) : new ByteArrayContent(body) };
+    }
+}
+sealed class Stuck : MemoryStream
+{
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) { await Task.Delay(-1, ct); return 0; }
+}

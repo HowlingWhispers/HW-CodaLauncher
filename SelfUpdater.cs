@@ -59,7 +59,7 @@ internal static class SelfUpdater
                 "web/app.js", "web/assets/coda-headshot.png" })
                 if (!File.Exists(Path.Combine(root, file)))
                     throw new FileNotFoundException("Staged update missing " + file);
-            File.WriteAllText(args[1], RunningVersion);
+            WriteMarker(args[1], RunningVersion);
             return 0;
         }
         catch (Exception ex) { LogUpdate("Staged executable probe failed: " + ex); return 2; }
@@ -92,6 +92,22 @@ internal static class SelfUpdater
         finally { try { File.Delete(marker); } catch { } }
     }
 
+    /// <summary>
+    /// Writes a marker file in one step: the text goes to a side file first,
+    /// then a rename puts it in place, so a waiting reader never sees it half
+    /// written or still locked by the writer.
+    /// </summary>
+    private static void WriteMarker(string path, string text)
+    {
+        string side = path + ".writing-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            File.WriteAllText(side, text);
+            File.Move(side, path, true);
+        }
+        finally { try { if (File.Exists(side)) File.Delete(side); } catch { } }
+    }
+
     internal static void ConfigurePostUpdateHealth(string[] args)
     {
         int index = Array.IndexOf(args, "--update-health");
@@ -105,7 +121,7 @@ internal static class SelfUpdater
         if (marker is null) return;
         try
         {
-            File.WriteAllText(marker, "ready");
+            WriteMarker(marker, "ready");
             LogUpdate("Updated launcher WebView UI reported ready.");
         }
         catch (Exception ex) { LogUpdate("Could not write UI-ready marker: " + ex); }
@@ -362,7 +378,11 @@ internal static class SelfUpdater
             {
                 if (File.Exists(ready))
                 {
-                    string result = File.ReadAllText(ready).Trim();
+                    // The new launcher may still hold the file for a moment;
+                    // a busy file just means "look again on the next tick".
+                    string? result = null;
+                    try { result = File.ReadAllText(ready).Trim(); }
+                    catch (IOException) { }
                     confirmed = smoke ? result == RunningVersion : result == "ready";
                     if (confirmed) break;
                 }

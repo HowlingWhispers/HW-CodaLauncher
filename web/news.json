@@ -1,5 +1,12 @@
 [
   {
+    "id": "codalauncher-100",
+    "date": "2026-12-13",
+    "title": "CodaLauncher 1.0.0: Project Burrow",
+    "text": "The launcher has a new game: Project Burrow, on Windows. The Minecraft games are discontinued and leave the launcher with this update. Your worlds stay on your PC.",
+    "link": "https://github.com/HowlingWhispers/HW-CodaLauncher/releases/tag/v1.0.0"
+  },
+  {
     "id": "codalauncher-090",
     "date": "2026-11-04",
     "title": "CodaLauncher 0.9.0: a whole new look",

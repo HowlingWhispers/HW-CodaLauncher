@@ -1,129 +1,61 @@
 name: Build CodaLauncher
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
   windows:
-    timeout-minutes: 20
+    timeout-minutes: 25
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
-      - name: Test release version consistency
-        run: node tests/release-version.test.cjs
-      - name: Test Settings save feedback
+      - name: One version everywhere
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content CodaLauncher.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          if (!(Select-String -Path packaging/windows/CodaLauncher.iss -SimpleMatch "#define AppVersion `"$version`"" -Quiet)) { throw "The installer does not say version $version" }
+          if (!(Test-Path "notes/$version.md")) { throw "notes/$version.md is missing" }
+          "CODA_VERSION=$version" >> $env:GITHUB_ENV
+      - name: Test the updates of Project Burrow
+        run: dotnet run --project tests/burrow/BurrowTests.csproj -c Release
+      - name: Test against the real download page
+        run: dotnet run --project tests/burrow/BurrowTests.csproj -c Release -- --live
+      - name: Publish Windows
+        shell: pwsh
         run: |
           node --check web/app.js
-          node tests/web/settings-save.test.cjs
-          node tests/web/mod-drawer-refresh.test.cjs
-          node tests/web/addons-play-session.test.cjs
-          node tests/web/nightly-version-panel.test.cjs
-          node tests/web/concept-ui.test.cjs
-          node tests/web/frontier-theme.test.cjs
-          node tests/web/profile-picker.test.cjs
-          dotnet run --project tests/news/NewsTests.csproj -c Release
-      - name: Test account verification
-        run: dotnet run --project tests/accounts/AccountsTests.csproj -c Release
-      - name: Test official Minecraft profile registration
-        run: dotnet run --project tests/official/OfficialLauncherTests.csproj -c Release
-      - name: Test managed mod installation
-        run: dotnet run --project tests/ManagedModsTests.csproj -c Release
-      - name: Test automatic required mod updates
-        run: dotnet run --project tests/officialmods/OfficialModsTests.csproj -c Release
-      - name: Test verified Nightly release identification
-        run: dotnet run --project tests/modshelf/ModShelfTests.csproj -c Release
-      - name: Test Nightly newest-release selection
-        run: dotnet run --project tests/nightly/NightlyReleaseTests.csproj -c Release
-      - name: Test automatic Coda Wolf mod discovery and safe installation
-        run: dotnet run --project tests/codawolf/CodaWolfReleaseTests.csproj -c Release
-      - name: Restore
-        run: dotnet restore
-      - name: Build
-        run: dotnet build -c Release --no-restore
-      - name: Publish win-x64
-        run: dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o dist/CodaLauncher
-      - name: Verify compiled launcher version
+          if ($LASTEXITCODE -ne 0) { throw "app.js has a mistake" }
+          dotnet publish CodaLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o dist/payload
+          if ($LASTEXITCODE -ne 0) { throw "Publish failed" }
+          $actual = ([System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path dist/payload/CodaLauncher.exe).Path).ProductVersion -split '\+', 2)[0]
+          if ($actual -ne $env:CODA_VERSION) { throw "Built launcher reports $actual, expected $env:CODA_VERSION" }
+          New-Item -ItemType Directory -Force dist/release | Out-Null
+          $bundle = "CodaLauncher-v$env:CODA_VERSION-win64.zip"
+          Compress-Archive -Path dist/payload/* -DestinationPath "dist/release/$bundle"
+          $sha = (Get-FileHash "dist/release/$bundle" -Algorithm SHA256).Hash.ToLowerInvariant()
+          @{ schema = 1; version = $env:CODA_VERSION; bundle = $bundle; sha256 = $sha } | ConvertTo-Json | Set-Content -Encoding UTF8 dist/release/launcher-update.json
+      - name: Test the launcher's own update
         shell: pwsh
-        run: |
-          [xml]$project = Get-Content CodaLauncher.csproj
-          $expected = [string]$project.Project.PropertyGroup.Version
-          $actual = ([System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path dist/CodaLauncher/CodaLauncher.exe).Path).ProductVersion -split '\+', 2)[0]
-          if ($actual -ne $expected) { throw "Launcher compiled version $actual does not match project version $expected" }
-      - name: Verify web payload
-        shell: pwsh
-        run: |
-          if (!(Test-Path dist/CodaLauncher/CodaLauncher.exe)) { throw "CodaLauncher.exe missing" }
-          if (!(Test-Path dist/CodaLauncher/web/index.html)) { throw "web/index.html missing" }
-          if (!(Test-Path dist/CodaLauncher/web/app.js)) { throw "web/app.js missing" }
-          if (!(Test-Path dist/CodaLauncher/web/assets/coda-headshot.png)) { throw "Coda headshot missing" }
-      - name: Verify staged launcher reboot and rollback-safe update
-        shell: pwsh
-        run: ./tests/self-update-smoke.ps1 -PayloadDirectory dist/CodaLauncher
-      - name: Package
-        shell: pwsh
-        run: Compress-Archive -Path dist/CodaLauncher/* -DestinationPath dist/CodaLauncher-win64.zip -Force
-      - name: Build and test Windows installer
+        run: ./tests/self-update-smoke.ps1 -PayloadDirectory dist/payload
+      - name: Build and test the installer
         shell: pwsh
         run: |
           choco install innosetup --no-progress -y
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
-          ./packaging/windows/build-installer.ps1 -Version 0.9.0 -PayloadDir dist/CodaLauncher -OutputDir dist/setup
-          ./packaging/windows/test-installer.ps1 -Installer dist/setup/CodaLauncher-v0.9.0-win64-Setup.exe
+          ./packaging/windows/build-installer.ps1 -Version $env:CODA_VERSION
+          ./packaging/windows/test-installer.ps1 -Installer "dist/release/CodaLauncher-v$env:CODA_VERSION-win64-Setup.exe"
+          # The same installer under a name that never changes, for links
+          Copy-Item "dist/release/CodaLauncher-v$env:CODA_VERSION-win64-Setup.exe" dist/release/CodaLauncher-Setup.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: CodaLauncher-build
-          path: |
-            dist/CodaLauncher-win64.zip
-            dist/setup/*
-          retention-days: 30
-
-  portable:
-    strategy:
-      matrix:
-        os: [ubuntu-24.04, macos-14]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "8.0.x"
-      - name: Test release version consistency
-        run: node tests/release-version.test.cjs
-      - name: Test release-gate loader selection
-        run: python3 -I tests/resolve-release-loader.test.py
-      - name: Test Settings save feedback
-        run: |
-          node --check web/app.js
-          node tests/web/settings-save.test.cjs
-          node tests/web/mod-drawer-refresh.test.cjs
-          node tests/web/addons-play-session.test.cjs
-          node tests/web/nightly-version-panel.test.cjs
-          node tests/web/concept-ui.test.cjs
-          node tests/web/frontier-theme.test.cjs
-          node tests/web/profile-picker.test.cjs
-          dotnet run --project tests/news/NewsTests.csproj -c Release
-      - name: Test account verification
-        run: dotnet run --project tests/accounts/AccountsTests.csproj -c Release
-      - name: Test official Minecraft profile registration
-        run: dotnet run --project tests/official/OfficialLauncherTests.csproj -c Release
-      - name: Test managed mod installation
-        run: dotnet run --project tests/ManagedModsTests.csproj -c Release
-      - name: Test automatic required mod updates
-        run: dotnet run --project tests/officialmods/OfficialModsTests.csproj -c Release
-      - name: Test verified Nightly release identification
-        run: dotnet run --project tests/modshelf/ModShelfTests.csproj -c Release
-      - name: Test Nightly newest-release selection
-        run: dotnet run --project tests/nightly/NightlyReleaseTests.csproj -c Release
-      - name: Test automatic Coda Wolf mod discovery and safe installation
-        run: dotnet run --project tests/codawolf/CodaWolfReleaseTests.csproj -c Release
-      - name: Compile and smoke-test native desktop edition
-        run: dotnet run --project Desktop/CodaLauncher.Desktop.csproj -c Release -- --smoke-test
+          name: release
+          path: dist/release/*
+          if-no-files-found: error

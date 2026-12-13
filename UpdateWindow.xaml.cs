@@ -52,7 +52,7 @@ public partial class UpdateWindow : Window
             DownloadProgress.Value = 100;
             if (_resumePlayAfterUpdate)
             {
-                AppendLine("> Coda: Restarting with the fresh version, then loading Minecraft.");
+                AppendLine("> Coda: Restarting with the fresh version, then starting the game.");
                 RestartLauncher();
             }
             else

@@ -59,3 +59,5 @@ pre{height:calc(100vh - 230px);margin:0;overflow:auto;padding:14px;font:12px/1.6
 .play.long{font-size:20px;letter-spacing:0}
 .brumm{width:76px;height:76px;border-radius:12px;border:1px solid var(--line);flex:none;object-fit:cover;object-position:50% 0;image-rendering:pixelated;background:#16284f}
 #needs-rank{margin-top:18px}
+.engine-icon{width:32px;height:32px;flex:none;border-radius:6px;background:url(assets/art/engine-icon.png) center/cover}
+.engine-hero{background-image:url(assets/art/engine.jpg);background-position:50% 50%}

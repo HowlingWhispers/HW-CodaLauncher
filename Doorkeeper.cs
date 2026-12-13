@@ -26,15 +26,16 @@ internal sealed class Doorkeeper
     private const string Brumm = "https://thehowlingwhispers.com/burrow/enter";
 
     private readonly string _passFile, _keptFile, _brumm, _discord;
+    private readonly string? _creatorFile;
     private readonly Func<byte[], byte[]> _lock, _unlock;
     private readonly HttpClient _http;
     private sealed record Kept(string Refresh, string Name);
     private Kept? _kept;
 
     internal Doorkeeper(string passFile, string keptFile, Func<byte[], byte[]> locking, Func<byte[], byte[]> unlocking,
-        string brumm = Brumm, string discord = "https://discord.com/oauth2/authorize")
+        string brumm = Brumm, string discord = "https://discord.com/oauth2/authorize", string? creatorFile = null)
     {
-        (_passFile, _keptFile, _lock, _unlock, _brumm, _discord) = (passFile, keptFile, locking, unlocking, brumm, discord);
+        (_passFile, _keptFile, _lock, _unlock, _brumm, _discord, _creatorFile) = (passFile, keptFile, locking, unlocking, brumm, discord, creatorFile);
         _http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(25), MaxResponseContentBufferSize = 64 * 1024 };
         try { _kept = File.Exists(_keptFile) ? JsonSerializer.Deserialize<Kept>(_unlock(File.ReadAllBytes(_keptFile))) : null; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or CryptographicException or JsonException) { }
@@ -44,7 +45,10 @@ internal sealed class Doorkeeper
     internal bool SignedIn => _kept is not null;
     internal string Name => _kept?.Name ?? "";
 
-    internal void SignOut() { _kept = null; Delete(_keptFile); Delete(_passFile); }
+    internal void SignOut() { _kept = null; Delete(_keptFile); Delete(_passFile); if (_creatorFile is not null) Delete(_creatorFile); }
+
+    /// <summary>Has the Creator rank: Brumm's note for the Burrow Engine is here and has not run out. The editor checks who signed it.</summary>
+    internal bool Creator => _creatorFile is not null && Until(_creatorFile, "creator1", 4, 3) > DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
     /// <summary>A fresh pass for who signed in before. Without internet the pass that is here will do until it runs out.</summary>
     internal Task<DoorResult> EnterAsync(CancellationToken ct) =>
@@ -124,7 +128,7 @@ internal sealed class Doorkeeper
 
     private async Task<DoorResult> AskAsync(object question, CancellationToken ct)
     {
-        string why, name = "", refresh = "", pass = "";
+        string why, name = "", refresh = "", pass = "", creator = "";
         try
         {
             using var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(question));
@@ -132,12 +136,17 @@ internal sealed class Doorkeeper
             using var response = await _http.PostAsync(_brumm, content, ct);
             using var answer = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct));
             string Read(string key) => answer.RootElement.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
-            (why, name, refresh, pass) = (Read("why"), Read("name"), Read("refresh"), Read("pass"));
+            (why, name, refresh, pass, creator) = (Read("why"), Read("name"), Read("refresh"), Read("pass"), Read("creator"));
             if (answer.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True && pass != "") why = "ok";
         }
         catch (Exception error) when (error is HttpRequestException or JsonException or InvalidOperationException || (error is OperationCanceledException && !ct.IsCancellationRequested)) { why = "later"; }
 
         if (refresh != "") Keep(new Kept(refresh, name != "" ? name : Name));        // each word works once; this is the next one
+        if (_creatorFile is not null && why is ("ok" or "rank" or "guest"))
+        {
+            if (creator.StartsWith("creator1 ") && creator.Length < 1000) Write(_creatorFile, Encoding.ASCII.GetBytes(creator));
+            else Delete(_creatorFile);
+        }
         switch (why)
         {
             case "ok":
@@ -158,14 +167,16 @@ internal sealed class Doorkeeper
         }
     }
 
-    private bool PassIsGood()
+    private bool PassIsGood() => Until(_passFile, "burrow1", 5, 3) > DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+    private static long Until(string file, string kind, int count, int at)
     {
         try
         {
-            string[] words = File.ReadAllText(_passFile).Split('\n')[0].Split(' ');
-            return words.Length == 5 && long.TryParse(words[3], out long until) && DateTimeOffset.UtcNow.ToUnixTimeSeconds() < until;
+            string[] words = File.ReadAllText(file).Split('\n')[0].Split(' ');
+            return words.Length == count && words[0] == kind && long.TryParse(words[at], out long until) ? until : 0;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return 0; }
     }
 
     private void Keep(Kept kept) { _kept = kept; Write(_keptFile, _lock(JsonSerializer.SerializeToUtf8Bytes(kept))); }

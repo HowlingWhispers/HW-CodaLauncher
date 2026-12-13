@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const post=action=>window.chrome.webview.postMessage({action});
-let newsShown='', mainAction='play', signedIn=false;
+let newsShown='', mainAction='play', engineAction='openEngine', signedIn=false;
 
 document.querySelectorAll('.nav').forEach(button=>button.onclick=()=>{
   document.querySelectorAll('.nav').forEach(other=>other.classList.toggle('active',other===button));
@@ -10,6 +10,8 @@ document.querySelectorAll('.nav').forEach(button=>button.onclick=()=>{
 $('play').onclick=()=>{ $('play').disabled=true; post(mainAction); };
 $('discord').onclick=()=>{ post(signedIn?'signOut':mainAction); if(!signedIn) document.querySelector('[data-view=game]').click(); };
 $('open-discord').onclick=()=>post('openDiscord');
+$('engine-discord').onclick=()=>post('openDiscord');
+$('open-engine').onclick=()=>{ $('open-engine').disabled=true; post(engineAction); };
 $('update-launcher').onclick=()=>post('updateLauncher');
 $('open-old-minecraft').onclick=()=>post('openOldMinecraft');
 $('open-game-folder').onclick=()=>post('openGameFolder');
@@ -40,6 +42,16 @@ function render(s){
   $('bar').hidden=!s.working||s.percent==null;
   $('bar-fill').style.width=(s.percent||0)+'%';
   $('old-minecraft').hidden=!s.oldMinecraft;
+  $('engine-installed').textContent=s.engineInstalled?'Version '+s.engineInstalled:'For creators';
+  engineAction=s.signingIn?'cancelSignIn':!s.signedIn?'signIn':'openEngine';
+  $('open-engine').disabled=s.working||s.engineRunning||s.launcherUpdating;
+  $('open-engine').textContent=s.engineRunning?'OPEN NOW':s.signingIn?'CANCEL':s.working?'WAIT':s.signedIn?'OPEN':'SIGN IN WITH DISCORD';
+  $('open-engine').classList.toggle('long',engineAction==='signIn'&&!s.working);
+  $('engine-message').textContent=!s.signedIn&&!s.signingIn?'Sign in with Discord. Brumm lets in who has the Creator rank.':s.engineMessage||(s.creator?'You are a creator. Have fun!':'For who has the Creator rank on our Discord.');
+  $('engine-message').classList.toggle('trouble',!!s.engineTrouble&&!s.engineRunning);
+  $('engine-needs-rank').hidden=!s.engineNeedsRank;
+  $('engine-bar').hidden=!s.working||s.percent==null||!s.engineMessage.startsWith('Getting');
+  $('engine-bar-fill').style.width=(s.percent||0)+'%';
   const news=s.news||[], key=JSON.stringify(news);
   $('news-title').hidden=!news.length;
   if(key===newsShown) return;                       // keep the place where somebody is reading

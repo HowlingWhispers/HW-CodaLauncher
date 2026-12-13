@@ -13,6 +13,7 @@
   <span class="label">GAMES</span>
   <button class="nav active" data-view="game"><i class="burrow-icon" aria-hidden="true"></i><span>Project Burrow<small id="installed">Not installed yet</small></span></button>
   <div class="foot">
+    <button class="nav" data-view="accounts"><span>Accounts</span></button>
     <button class="nav" data-view="log"><span>Log</span></button>
     <small id="version">CodaLauncher</small>
   </div>
@@ -39,6 +40,17 @@
     <div id="old-minecraft" class="notice quiet" hidden>
       <p>The Minecraft games are no longer in this launcher. Your worlds are still on this PC, nothing was deleted.</p>
       <button id="open-old-minecraft">Show the files</button>
+    </div>
+  </section>
+  <!-- Places kept for signing in. Nothing here works yet, and nothing is sent anywhere. -->
+  <section class="view" id="accounts" hidden>
+    <h2>Accounts</h2>
+    <p>You do not need an account to play. Later you can sign in here with the one you like to use.</p>
+    <div class="accounts">
+      <article><h3>Steam</h3><p>Sign in with your Steam account.</p><button disabled>Coming later</button></article>
+      <article><h3>Microsoft</h3><p>Sign in with the account you use for Windows.</p><button disabled>Coming later</button></article>
+      <article><h3>GOG</h3><p>Sign in with your GOG account.</p><button disabled>Coming later</button></article>
+      <article><h3>itch.io</h3><p>Sign in with your itch.io account.</p><button disabled>Coming later</button></article>
     </div>
   </section>
   <section class="view" id="log" hidden>

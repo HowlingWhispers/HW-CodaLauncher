@@ -50,3 +50,7 @@ main{overflow:auto;padding:26px 34px 40px;background:radial-gradient(ellipse at 
 .notice.quiet{margin:26px 0 0;background:var(--glass);border-color:var(--line);color:var(--muted);font-size:14px}
 .row{display:flex;gap:10px;align-items:center}
 pre{height:calc(100vh - 230px);margin:0;overflow:auto;padding:14px;font:12px/1.6 Consolas,monospace;white-space:pre-wrap;background:#070d1f;border:1px solid var(--line);border-radius:10px;user-select:text}
+.accounts{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));margin-top:20px}
+.accounts article{padding:18px;background:var(--glass);border:1px dashed var(--line);border-radius:12px}
+.accounts h3{font-size:28px}
+.accounts p{margin:6px 0 16px;color:var(--muted)}

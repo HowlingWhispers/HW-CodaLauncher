@@ -30,6 +30,8 @@ function render(s){
   $('play').classList.toggle('long',mainAction==='signIn'&&!s.working);
   $('brumm').hidden=!(s.signingIn||s.needsRank||s.message.startsWith('Brumm')||(s.installed&&!s.signedIn));
   $('needs-rank').hidden=!s.needsRank;
+  $('needs-rank-text').textContent=s.needsJoin?'Only testers can play right now. Join our Discord first, then ask for the Tester rank there.':'Only testers can play right now. Ask for the Tester rank on our Discord.';
+  $('open-discord').textContent=s.needsJoin?'Join our Discord':'Open our Discord';
   $('discord-who').textContent=s.signedIn?'Signed in'+(s.name?' as '+s.name:'')+'.':'You are not signed in.';
   $('discord').textContent=s.signedIn?'Sign out':'Sign in';
   $('discord').disabled=s.working||s.running||s.signingIn||!s.installed;

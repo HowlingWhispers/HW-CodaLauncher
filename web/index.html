@@ -30,10 +30,15 @@
     </div>
     <div class="play-bar">
       <button id="play" class="play" disabled>PLAY</button>
+      <img id="brumm" class="brumm" src="assets/art/brumm.png" alt="Brumm, the doorkeeper" hidden>
       <div class="status">
         <p id="message" role="status" aria-live="polite">Waking up…</p>
         <div id="bar" class="bar" hidden><i id="bar-fill"></i></div>
       </div>
+    </div>
+    <div id="needs-rank" class="notice" hidden>
+      <p>Only testers can play right now. Ask for the Tester rank on our Discord.</p>
+      <button id="open-discord">Open our Discord</button>
     </div>
     <h2 id="news-title" hidden>What is new</h2>
     <div id="news" class="news"></div>
@@ -42,11 +47,12 @@
       <button id="open-old-minecraft">Show the files</button>
     </div>
   </section>
-  <!-- Places kept for signing in. Nothing here works yet, and nothing is sent anywhere. -->
+  <!-- Discord works. The others are places kept for later: they do nothing and send nothing. -->
   <section class="view" id="accounts" hidden>
     <h2>Accounts</h2>
-    <p>You do not need an account to play. Later you can sign in here with the one you like to use.</p>
+    <p>Project Burrow is for testers now. Brumm, our doorkeeper, knows you by your Discord account.</p>
     <div class="accounts">
+      <article class="works"><h3>Discord</h3><p id="discord-who">You are not signed in.</p><button id="discord">Sign in</button></article>
       <article><h3>Steam</h3><p>Sign in with your Steam account.</p><button disabled>Coming later</button></article>
       <article><h3>Microsoft</h3><p>Sign in with the account you use for Windows.</p><button disabled>Coming later</button></article>
       <article><h3>GOG</h3><p>Sign in with your GOG account.</p><button disabled>Coming later</button></article>

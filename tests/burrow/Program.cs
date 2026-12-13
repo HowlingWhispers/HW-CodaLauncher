@@ -22,6 +22,91 @@ if (args.Contains("--live"))
     return bad;
 }
 
+
+// Brumm at the door, with a browser that says yes at once. `-- --door <Brumm> <Discord>` asks others than the made-up ones here.
+{
+    string place = Path.Combine(Path.GetTempPath(), "burrow-door-" + Guid.NewGuid().ToString("N"));
+    string passFile = Path.Combine(place, "game", "pass.txt"), keptFile = Path.Combine(place, "kept", "discord.bin");
+    byte[] Turn(byte[] b) => b.Select(x => (byte)(x ^ 0x5a)).ToArray();
+    using var web = new HttpClient();
+    using var fake = new HttpListener();
+    string answer = "", asked = "";
+    int at = Array.IndexOf(args, "--door");
+    string brumm = at >= 0 ? args[at + 1] : "http://localhost:24598/", discord = at >= 0 ? args[at + 2] : "http://localhost:24598/authorize";
+    if (at < 0)
+    {
+        fake.Prefixes.Add("http://localhost:24598/"); fake.Start();
+        _ = Task.Run(async () =>
+        {
+            while (true)
+            {
+                var c = await fake.GetContextAsync();
+                if (c.Request.Url!.AbsolutePath == "/authorize")
+                    c.Response.Redirect(c.Request.QueryString["redirect_uri"] + "?code=abc&state=" + c.Request.QueryString["state"]);
+                else
+                {
+                    asked = await new StreamReader(c.Request.InputStream).ReadToEndAsync();
+                    var b = Encoding.UTF8.GetBytes(answer);
+                    c.Response.OutputStream.Write(b);
+                }
+                c.Response.Close();
+            }
+        });
+    }
+    Doorkeeper Door(string? other = null) => new(passFile, keptFile, Turn, Turn, other ?? brumm, discord);
+    void Yes(string address) => _ = web.GetAsync(address);
+    try
+    {
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        string good = $"burrow1 111111111111111111 {now} {now + 1000} {now + 500}\\nsig\\nkey\\n";
+        var door = Door();
+        Check(!door.SignedIn && (await door.EnterAsync(default)).Answer == DoorAnswer.SignIn, "nobody signed in: asks to sign in");
+        answer = "{\"ok\":true,\"name\":\"Tess\",\"refresh\":\"r1\",\"pass\":\"" + good + "\"}";
+        var r = await door.SignInAsync(Yes, default);
+        Check(r.Answer == DoorAnswer.In && door.SignedIn && door.Name == "Tess" && File.ReadAllText(passFile).StartsWith("burrow1 111111111111111111 "), "signs in with Discord and gets a pass");
+        Check(!Encoding.UTF8.GetString(File.ReadAllBytes(keptFile)).Contains("Tess"), "what is kept is locked");
+        Check(Door().SignedIn && (await Door().EnterAsync(default)).Answer == DoorAnswer.In, "the next time it goes by itself");
+        if (at < 0)
+        {
+            Check(asked == "{\"refresh\":\"r1\"}", "with the word from last time");
+            foreach (string strange in new[] { "/?code=evil&state=wrong", "/?code=evil", "/favicon.ico", "/" })
+            {
+                string? seen = null;
+                await Door().SignInAsync(a => _ = Task.Run(async () =>
+                {
+                    try { seen = (await web.GetAsync("http://127.0.0.1:24571" + strange)).StatusCode.ToString(); } catch (HttpRequestException) { }
+                    await web.GetAsync(a);
+                }), default);
+                Check(seen == "NotFound" && !asked.Contains("evil"), "somebody else's answer is not taken: " + strange);
+            }
+            r = await Door().SignInAsync(a => _ = web.GetAsync("http://127.0.0.1:24571/?error=access_denied&state=" + a.Split("state=")[1].Split('&')[0]), default);
+            Check(r.Answer == DoorAnswer.SignIn, "saying no at Discord is fine");
+            using (var stop = new CancellationTokenSource(300))
+            {
+                bool stopped = false;
+                try { await Door().SignInAsync(_ => { }, stop.Token); } catch (OperationCanceledException) { stopped = true; }
+                Check(stopped, "waiting can be stopped");
+            }
+            foreach (string closed in new[] { "{\"ok\":false,\"why\":\"later\",\"refresh\":\"r2\"}", "<html>", "[]", "{\"ok\":true}" })
+            {
+                answer = closed;
+                Check((await Door().EnterAsync(default)).Answer == DoorAnswer.In, "Brumm is away, the pass is still good: " + closed);
+            }
+            Check((await Door("http://localhost:1/").EnterAsync(default)).Answer == DoorAnswer.In, "no internet, the pass is still good");
+            File.WriteAllText(passFile, good.Replace((now + 1000).ToString(), (now - 1).ToString()).Replace("\\n", "\n"));
+            Check((await Door("http://localhost:1/").EnterAsync(default)).Answer == DoorAnswer.Closed, "no internet, and the pass ran out");
+            answer = "{\"ok\":false,\"why\":\"rank\",\"refresh\":\"r3\"}";
+            Check((await Door().EnterAsync(default)).Answer == DoorAnswer.NoRank && !File.Exists(passFile) && Door().SignedIn, "no rank any more: the pass is gone, you stay signed in");
+            answer = "{\"ok\":false,\"why\":\"guest\",\"refresh\":\"r4\"}";
+            Check((await Door().EnterAsync(default)).Answer == DoorAnswer.Guest && asked == "{\"refresh\":\"r3\"}", "not on our Discord");
+            answer = "{\"ok\":false,\"why\":\"again\"}";
+            Check((await Door().EnterAsync(default)).Answer == DoorAnswer.SignIn && !Door().SignedIn, "Discord forgot you: sign in again");
+        }
+        else { door = Door(); door.SignOut(); Check(!File.Exists(passFile) && !File.Exists(keptFile) && !Door().SignedIn, "signing out leaves nothing"); return bad; }
+    }
+    finally { if (Directory.Exists(place)) Directory.Delete(place, true); }
+}
+
 using var key = RSA.Create(2048);
 using var stranger = RSA.Create(2048);
 string root = Path.Combine(Path.GetTempPath(), "burrow-test-" + Guid.NewGuid().ToString("N"));

@@ -9,7 +9,9 @@ internal static class AppPaths
     private static readonly string Roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 
     public static string WebViewData => Path.Combine(Local, "CodaLauncher", "WebView2");
+    public static string DiscordWord => Path.Combine(Local, "CodaLauncher", "discord.bin");
     public static string BurrowRoot => Path.Combine(Local, "ProjectBurrow");
+    public static string BurrowPass => Path.Combine(BurrowRoot, "pass.txt");      // the game looks for it there
 
     /// <summary>What the Minecraft launcher left behind (worlds, mods). It is only ever opened, never changed.</summary>
     public static string? OldMinecraftFiles => new[] { ".howlingshispers", ".howlingwhispers" }

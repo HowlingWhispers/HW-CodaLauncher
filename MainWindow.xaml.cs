@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
@@ -13,6 +14,9 @@ public partial class MainWindow : Window
     private readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
     private readonly LogBuffer _logs = new();
     private readonly BurrowGame _game = new(AppPaths.BurrowRoot);
+    private readonly Doorkeeper _door = new(AppPaths.BurrowPass, AppPaths.DiscordWord,
+        open => ProtectedData.Protect(open, null, DataProtectionScope.CurrentUser), shut => ProtectedData.Unprotect(shut, null, DataProtectionScope.CurrentUser));
+    private CancellationTokenSource? _signingIn;
     private readonly SemaphoreSlim _busy = new(1, 1);
     private readonly DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromMinutes(5) };
     private readonly CancellationTokenSource _windowLifetime = new();
@@ -26,7 +30,7 @@ public partial class MainWindow : Window
     private BurrowVersion? _version;
     private string _message = "";
     private int? _percent;
-    private bool _working, _running, _trouble;
+    private bool _working, _running, _trouble, _needsRank;
 
     public MainWindow(bool resumePlayOnReady = false)
     {
@@ -82,10 +86,24 @@ public partial class MainWindow : Window
                     foreach (string line in _logs.Snapshot()) Send(new { type = "log", line });
                     SendState();
                     _ = CheckLauncherUpdateAsync(force: true);
-                    await GameAsync(start: _resumePlayOnReady);       // gets the newest version while you read the news
+                    await GameAsync(start: _resumePlayOnReady && _door.SignedIn);       // gets the newest version while you read the news
                     break;
                 case "play":
                     await GameAsync(start: true);
+                    break;
+                case "signIn":
+                    await SignInAsync();
+                    break;
+                case "cancelSignIn":
+                    _signingIn?.Cancel();
+                    break;
+                case "signOut":
+                    if (_running || _working || _signingIn is not null) break;
+                    _door.SignOut(); _needsRank = _trouble = false;
+                    Show("You are signed out.");
+                    break;
+                case "openDiscord":
+                    OpenInBrowser(Doorkeeper.Invite);
                     break;
                 case "updateLauncher":
                     await OpenLauncherUpdateAsync();
@@ -122,8 +140,13 @@ public partial class MainWindow : Window
             finally { _working = false; }
             _version = ready.Version; _trouble = ready.Offline;
             _logs.Add($"Project Burrow {ready.Version.Version}: {ready.Message}");
-            Show(ready.Message);
-            if (start) Start(ready);
+            Show(_door.SignedIn || ready.Offline ? ready.Message : (await _door.EnterAsync(_windowLifetime.Token)).Message);
+            if (!start) return;
+            _working = true; Show("Brumm is looking at his list…");
+            DoorResult door;
+            try { door = await _door.EnterAsync(_windowLifetime.Token); }
+            finally { _working = false; }
+            if (Told(door)) Start(ready);
         }
         catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
         catch (Exception error)
@@ -133,6 +156,38 @@ public partial class MainWindow : Window
             Show(error.Message);
         }
         finally { _busy.Release(); }
+    }
+
+    /// <summary>Discord in the browser, then straight into the game.</summary>
+    private async Task SignInAsync()
+    {
+        if (_running || _signingIn is not null || !await _busy.WaitAsync(0)) return;
+        bool inside = false;
+        using var signingIn = CancellationTokenSource.CreateLinkedTokenSource(_windowLifetime.Token);
+        _signingIn = signingIn;
+        try
+        {
+            _trouble = _needsRank = false;
+            Show("Say yes to Brumm at Discord, in your browser. Then come back here.");
+            var door = await _door.SignInAsync(OpenInBrowser, signingIn.Token);
+            _signingIn = null;
+            inside = Told(door);
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+        }
+        catch (OperationCanceledException) { _signingIn = null; if (!_windowLifetime.IsCancellationRequested) Show("Not signed in."); }
+        catch (Exception error) { _signingIn = null; _trouble = true; _logs.Add("Signing in: " + error); Show(error.Message); }
+        finally { _busy.Release(); }
+        if (inside) SendState();
+    }
+
+    private bool Told(DoorResult door)
+    {
+        _needsRank = door.Answer is DoorAnswer.Guest or DoorAnswer.NoRank;
+        _trouble = door.Answer != DoorAnswer.In;
+        _logs.Add("The door: " + door.Answer);
+        Show(door.Message);
+        return door.Answer == DoorAnswer.In;
     }
 
     private void Start(BurrowReady ready)
@@ -187,6 +242,10 @@ public partial class MainWindow : Window
         working = _working,
         running = _running,
         trouble = _trouble,
+        signedIn = _door.SignedIn,
+        signingIn = _signingIn is not null,
+        needsRank = _needsRank,
+        name = _door.Name,
         oldMinecraft = AppPaths.OldMinecraftFiles is not null
     });
 
@@ -216,7 +275,7 @@ public partial class MainWindow : Window
 
     private async Task OpenLauncherUpdateAsync()
     {
-        if (_updateWindowOpen || _running || _availableLauncherUpdate is null || !await _busy.WaitAsync(0)) return;
+        if (_updateWindowOpen || _running || _signingIn is not null || _availableLauncherUpdate is null || !await _busy.WaitAsync(0)) return;
         _updateWindowOpen = true;
         SendState();
         try
@@ -233,6 +292,7 @@ public partial class MainWindow : Window
         }
     }
 
+    private static void OpenInBrowser(string address) => Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
     private static void OpenFolder(string folder) => Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
 
     private static void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e) =>

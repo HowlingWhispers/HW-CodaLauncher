@@ -54,3 +54,7 @@ pre{height:calc(100vh - 230px);margin:0;overflow:auto;padding:14px;font:12px/1.6
 .accounts article{padding:18px;background:var(--glass);border:1px dashed var(--line);border-radius:12px}
 .accounts h3{font-size:28px}
 .accounts p{margin:6px 0 16px;color:var(--muted)}
+.accounts .works{border-style:solid}
+.play.long{font-size:20px;letter-spacing:0}
+.brumm{width:76px;height:76px;border-radius:12px;border:1px solid var(--line);flex:none}
+#needs-rank{margin-top:18px}

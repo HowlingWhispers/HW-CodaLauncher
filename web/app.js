@@ -1,13 +1,15 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const post=action=>window.chrome.webview.postMessage({action});
-let newsShown='';
+let newsShown='', mainAction='play', signedIn=false;
 
 document.querySelectorAll('.nav').forEach(button=>button.onclick=()=>{
   document.querySelectorAll('.nav').forEach(other=>other.classList.toggle('active',other===button));
   document.querySelectorAll('.view').forEach(view=>view.hidden=view.id!==button.dataset.view);
 });
-$('play').onclick=()=>{ $('play').disabled=true; post('play'); };
+$('play').onclick=()=>{ $('play').disabled=true; post(mainAction); };
+$('discord').onclick=()=>{ post(signedIn?'signOut':mainAction); if(!signedIn) document.querySelector('[data-view=game]').click(); };
+$('open-discord').onclick=()=>post('openDiscord');
 $('update-launcher').onclick=()=>post('updateLauncher');
 $('open-old-minecraft').onclick=()=>post('openOldMinecraft');
 $('open-game-folder').onclick=()=>post('openGameFolder');
@@ -22,7 +24,15 @@ function render(s){
   $('launcher-update-version').textContent=s.launcherUpdate||'';
   $('update-launcher').disabled=s.working||s.running||s.launcherUpdating;
   $('play').disabled=s.working||s.running||s.launcherUpdating;
-  $('play').textContent=s.running?'PLAYING':s.working?(s.percent==null?'WAIT':'UPDATING'):s.installed?'PLAY':'TRY AGAIN';
+  signedIn=s.signedIn;
+  mainAction=s.signingIn?'cancelSignIn':s.installed&&!s.signedIn?'signIn':'play';
+  $('play').textContent=s.running?'PLAYING':s.signingIn?'CANCEL':s.working?(s.percent==null?'WAIT':'UPDATING'):!s.installed?'TRY AGAIN':s.signedIn?'PLAY':'SIGN IN WITH DISCORD';
+  $('play').classList.toggle('long',mainAction==='signIn'&&!s.working);
+  $('brumm').hidden=!(s.signingIn||s.needsRank||s.message.startsWith('Brumm')||(s.installed&&!s.signedIn));
+  $('needs-rank').hidden=!s.needsRank;
+  $('discord-who').textContent=s.signedIn?'Signed in'+(s.name?' as '+s.name:'')+'.':'You are not signed in.';
+  $('discord').textContent=s.signedIn?'Sign out':'Sign in';
+  $('discord').disabled=s.working||s.running||s.signingIn||!s.installed;
   $('message').textContent=s.message;
   $('message').classList.toggle('trouble',s.trouble&&!s.running);
   $('bar').hidden=!s.working||s.percent==null;

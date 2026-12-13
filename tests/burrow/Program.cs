@@ -17,6 +17,8 @@ if (args.Contains("--live"))
         Check(live.Updated && File.Exists(live.Executable), $"the real page gives version {live.Version.Version}, {live.Version.Size} bytes, with a good signature");
         var again = await new BurrowGame(place).PrepareAsync((_, _) => { }, default);
         Check(!again.Updated && !again.Offline, "the second time there is nothing to do");
+        var engine = await new BurrowGame(Path.Combine(place, "engine"), product: BurrowGame.Engine).PrepareAsync((_, _) => { }, default);
+        Check(engine.Updated && File.Exists(engine.Executable) && engine.Executable.EndsWith("burrow_editor.exe"), $"the real page gives the Burrow Engine {engine.Version.Version}, {engine.Version.Size} bytes, with a good signature");
     }
     finally { if (Directory.Exists(place)) Directory.Delete(place, true); }
     return bad;
@@ -53,7 +55,8 @@ if (args.Contains("--live"))
             }
         });
     }
-    Doorkeeper Door(string? other = null) => new(passFile, keptFile, Turn, Turn, other ?? brumm, discord);
+    string creatorFile = Path.Combine(place, "engine", "creator.txt");
+    Doorkeeper Door(string? other = null) => new(passFile, keptFile, Turn, Turn, other ?? brumm, discord, creatorFile);
     void Yes(string address) => _ = web.GetAsync(address);
     try
     {
@@ -95,6 +98,16 @@ if (args.Contains("--live"))
             Check((await Door("http://localhost:1/").EnterAsync(default)).Answer == DoorAnswer.In, "no internet, the pass is still good");
             File.WriteAllText(passFile, good.Replace((now + 1000).ToString(), (now - 1).ToString()).Replace("\\n", "\n"));
             Check((await Door("http://localhost:1/").EnterAsync(default)).Answer == DoorAnswer.Closed, "no internet, and the pass ran out");
+            Check(!Door().Creator && !File.Exists(creatorFile), "a tester is no creator");
+            string note = $"creator1 111111111111111111 {now} {now + 1000}\\nsig\\n";
+            answer = "{\"ok\":true,\"name\":\"Tess\",\"pass\":\"" + good + "\",\"creator\":\"" + note + "\",\"refresh\":\"rc1\"}";
+            Check((await Door().EnterAsync(default)).Answer == DoorAnswer.In && Door().Creator && File.ReadAllText(creatorFile).StartsWith("creator1 111111111111111111 "), "gets the Creator rank: the note is kept");
+            answer = "{\"ok\":false,\"why\":\"rank\",\"creator\":\"" + note + "\",\"refresh\":\"rc2\"}";
+            Check((await Door().EnterAsync(default)).Answer == DoorAnswer.NoRank && Door().Creator && !File.Exists(passFile), "a creator who is no tester: the note, but no pass to play");
+            File.WriteAllText(creatorFile, note.Replace((now + 1000).ToString(), (now - 1).ToString()).Replace("\\n", "\n"));
+            Check(!Door().Creator, "a note that ran out does not count");
+            answer = "{\"ok\":true,\"name\":\"Tess\",\"pass\":\"" + good + "\",\"refresh\":\"rc3\"}";
+            Check((await Door().EnterAsync(default)).Answer == DoorAnswer.In && !Door().Creator && !File.Exists(creatorFile), "the Creator rank taken away: the note is gone");
             answer = "{\"ok\":false,\"why\":\"rank\",\"refresh\":\"r3\"}";
             Check((await Door().EnterAsync(default)).Answer == DoorAnswer.NoRank && !File.Exists(passFile) && Door().SignedIn, "no rank any more: the pass is gone, you stay signed in");
             answer = "{\"ok\":false,\"why\":\"guest\",\"refresh\":\"r4\"}";
@@ -102,7 +115,7 @@ if (args.Contains("--live"))
             answer = "{\"ok\":false,\"why\":\"again\"}";
             Check((await Door().EnterAsync(default)).Answer == DoorAnswer.SignIn && !Door().SignedIn, "Discord forgot you: sign in again");
         }
-        else { door = Door(); door.SignOut(); Check(!File.Exists(passFile) && !File.Exists(keptFile) && !Door().SignedIn, "signing out leaves nothing"); return bad; }
+        else { door = Door(); door.SignOut(); Check(!File.Exists(passFile) && !File.Exists(keptFile) && !File.Exists(creatorFile) && !Door().SignedIn, "signing out leaves nothing"); return bad; }
     }
     finally { if (Directory.Exists(place)) Directory.Delete(place, true); }
 }
@@ -137,6 +150,21 @@ try
     var first = await Game().PrepareAsync((_, p) => { if (p is { } x) { up &= x >= last; last = x; } }, default);
     Check(first.Updated && Has(one) && up && last == 100, "installs the first version, and shows how far it is");
     Check(first.Version.News.Single().Title == "T" && Game().FindInstalled()?.Version == "0.1", "brings the news along");
+
+    {   // The Burrow Engine comes the same way, from its own note and its own tags, and leaves the game alone.
+        string engineRoot = Path.Combine(root, "engine");
+        BurrowGame Engine() => new(engineRoot, net, key.ExportSubjectPublicKeyInfoPem(), BurrowGame.Engine) { CheckPatience = TimeSpan.FromSeconds(1), StallPatience = TimeSpan.FromSeconds(1) };
+        net.EngineNote = Note(300, "0.3.0", two); net.Engines["0.3.0"] = two;
+        var e = await Engine().PrepareAsync((_, _) => { }, default);
+        Check(e.Updated && e.Executable.EndsWith("burrow_editor.exe") && File.ReadAllBytes(e.Executable).AsSpan().SequenceEqual(two) && Has(one), "the engine: installed from its own place, the game untouched");
+        net.EngineNote = Note(301, "0.3.1", three);
+        var f = await Try(Engine());
+        Check(f.Ready is { Offline: true, Version.Version: "0.3.0" }, "an engine version that is missing on the page: the old one still opens");
+        net.Engines["0.3.1"] = three;
+        f = await Try(Engine());
+        Check(f.Ready is { Updated: true, Version.Version: "0.3.1" } && net.Asked.Contains(BurrowGame.Downloads + "/download/engine-v0.3.1/burrow_editor.exe"), "and updates when it is there");
+        net.Engines.Clear(); net.EngineNote = null;
+    }
 
     net.Asked.Clear(); r = await Try();
     Check(r.Ready is { Updated: false, Offline: false } && net.Asked.Count == 1, "has it already: downloads nothing");
@@ -201,7 +229,8 @@ static byte[] Bytes(int n, int seed) { var b = new byte[n]; new Random(seed).Nex
 sealed class Net : HttpMessageHandler
 {
     public byte[]? Note;
-    public Dictionary<string, byte[]> Games = [];
+    public Dictionary<string, byte[]> Games = [], Engines = [];
+    public byte[]? EngineNote;
     public List<string> Asked = [];
     public bool Down, Silent, Stall;
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -213,6 +242,8 @@ sealed class Net : HttpMessageHandler
         byte[]? body = null;
         if (url == BurrowGame.Downloads + "/latest/download/burrow.json") body = Note;
         else if (url.StartsWith(BurrowGame.Downloads + "/download/v") && url.EndsWith("/" + BurrowGame.FileName)) Games.TryGetValue(url.Split('/')[^2][1..], out body);
+        else if (url == BurrowGame.Downloads + "/download/engine/engine.json") body = EngineNote;
+        else if (url.StartsWith(BurrowGame.Downloads + "/download/engine-v") && url.EndsWith("/burrow_editor.exe")) Engines.TryGetValue(url.Split('/')[^2][8..], out body);
         if (body is null) return new(HttpStatusCode.NotFound);
         return new(HttpStatusCode.OK) { Content = Stall && !url.EndsWith(".json") ? new StreamContent(new Stuck()) : new ByteArrayContent(body) };
     }

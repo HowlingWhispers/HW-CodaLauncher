@@ -11,6 +11,8 @@ namespace HowlingWhispers.CodaLauncher;
 internal sealed record BurrowNews(string Date, string Title, string Text);
 internal sealed record BurrowVersion(int Schema, int Number, string Version, long Size, string Sha256, List<BurrowNews> News);
 internal sealed record BurrowReady(BurrowVersion Version, string Executable, string Message, bool Updated, bool Offline);
+/// <summary>What is fetched: the program, where its note is, and the start of its versions' tags on the download page.</summary>
+internal sealed record BurrowProduct(string File, string Note, string Tag);
 
 /// <summary>
 /// Fetches Project Burrow from its public downloads. burrow.json says which version is newest and is signed:
@@ -21,6 +23,9 @@ internal sealed partial class BurrowGame
 {
     internal const string Downloads = "https://github.com/HowlingWhispers/Project-Burrow-Releases/releases";
     internal const string FileName = "burrow_play.exe";
+    internal static readonly BurrowProduct Game = new(FileName, "latest/download/burrow.json", "v");
+    /// <summary>The Burrow Engine's editor, for creators. Its note is on the release "engine", which is never the latest.</summary>
+    internal static readonly BurrowProduct Engine = new("burrow_editor.exe", "download/engine/engine.json", "engine-v");
     private const int MaxManifest = 512 * 1024;
     private const long MaxGame = 512L * 1024 * 1024;
     private const string PublicKey = """
@@ -39,21 +44,23 @@ internal sealed partial class BurrowGame
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private readonly string _root;
+    private readonly BurrowProduct _product;
     private readonly string _publicKey;
     private readonly HttpClient _http;
     internal TimeSpan CheckPatience { get; init; } = TimeSpan.FromSeconds(12);
     internal TimeSpan StallPatience { get; init; } = TimeSpan.FromSeconds(30);
 
-    internal BurrowGame(string root, HttpMessageHandler? network = null, string? publicKey = null)
+    internal BurrowGame(string root, HttpMessageHandler? network = null, string? publicKey = null, BurrowProduct? product = null)
     {
         _root = root;
+        _product = product ?? Game;
         _publicKey = publicKey ?? PublicKey;
         _http = network is null ? new HttpClient() : new HttpClient(network);
         _http.Timeout = Timeout.InfiniteTimeSpan;                // every request has its own limit
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("CodaLauncher");
     }
 
-    internal string Executable => Path.Combine(_root, FileName);
+    internal string Executable => Path.Combine(_root, _product.File);
     private string Installed => Path.Combine(_root, "installed.json");
 
     /// <summary>What is on this PC, if the signed note beside it is good. The game itself is checked before it starts.</summary>
@@ -147,7 +154,7 @@ internal sealed partial class BurrowGame
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(CheckPatience);
-        using var response = await _http.GetAsync(Downloads + "/latest/download/burrow.json", HttpCompletionOption.ResponseHeadersRead, limit.Token);
+        using var response = await _http.GetAsync(Downloads + "/" + _product.Note, HttpCompletionOption.ResponseHeadersRead, limit.Token);
         response.EnsureSuccessStatusCode();
         await using var input = await response.Content.ReadAsStreamAsync(limit.Token);
         using var all = new MemoryStream();
@@ -164,7 +171,7 @@ internal sealed partial class BurrowGame
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(StallPatience);                    // starts again with every piece that comes in
-        using var response = await _http.GetAsync($"{Downloads}/download/v{version.Version}/{FileName}", HttpCompletionOption.ResponseHeadersRead, limit.Token);
+        using var response = await _http.GetAsync($"{Downloads}/download/{_product.Tag}{version.Version}/{_product.File}", HttpCompletionOption.ResponseHeadersRead, limit.Token);
         response.EnsureSuccessStatusCode();
         await using var input = await response.Content.ReadAsStreamAsync(limit.Token);
         await using var output = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None);

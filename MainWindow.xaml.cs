@@ -14,8 +14,10 @@ public partial class MainWindow : Window
     private readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
     private readonly LogBuffer _logs = new();
     private readonly BurrowGame _game = new(AppPaths.BurrowRoot);
+    private readonly BurrowGame _engine = new(AppPaths.EngineRoot, product: BurrowGame.Engine);
     private readonly Doorkeeper _door = new(AppPaths.BurrowPass, AppPaths.DiscordWord,
-        open => ProtectedData.Protect(open, null, DataProtectionScope.CurrentUser), shut => ProtectedData.Unprotect(shut, null, DataProtectionScope.CurrentUser));
+        open => ProtectedData.Protect(open, null, DataProtectionScope.CurrentUser), shut => ProtectedData.Unprotect(shut, null, DataProtectionScope.CurrentUser),
+        creatorFile: AppPaths.CreatorNote);
     private CancellationTokenSource? _signingIn;
     private readonly SemaphoreSlim _busy = new(1, 1);
     private readonly DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromMinutes(5) };
@@ -31,6 +33,11 @@ public partial class MainWindow : Window
     private string _message = "";
     private int? _percent;
     private bool _working, _running, _trouble, _needsRank, _needsJoin;
+
+    // What the page shows about the Burrow Engine
+    private BurrowVersion? _engineVersion;
+    private string _engineMessage = "";
+    private bool _engineRunning, _engineTrouble, _engineNeedsRank;
 
     public MainWindow(bool resumePlayOnReady = false)
     {
@@ -49,6 +56,7 @@ public partial class MainWindow : Window
         {
             _logs.Add("CodaLauncher " + App.LauncherVersion + " starting.");
             _version = _game.FindInstalled();
+            _engineVersion = _engine.FindInstalled();
             Browser.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x0a, 0x12, 0x28);
             Directory.CreateDirectory(AppPaths.WebViewData);
             var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: AppPaths.WebViewData);
@@ -90,6 +98,9 @@ public partial class MainWindow : Window
                     break;
                 case "play":
                     await GameAsync(start: true);
+                    break;
+                case "openEngine":
+                    await EngineAsync();
                     break;
                 case "signIn":
                     await SignInAsync();
@@ -181,6 +192,64 @@ public partial class MainWindow : Window
         if (inside) SendState();
     }
 
+    /// <summary>The Burrow Engine: only for who has the Creator rank. Gets its newest version, then opens it.</summary>
+    private async Task EngineAsync()
+    {
+        if (_engineRunning || !await _busy.WaitAsync(0)) return;
+        void Say(string message, bool trouble = false) { _engineMessage = message; _engineTrouble = trouble; SendState(); }
+        try
+        {
+            _working = true; _engineNeedsRank = false;
+            Say("Brumm is looking at his list…");
+            var door = await _door.EnterAsync(_windowLifetime.Token);
+            _logs.Add("The door, for the engine: " + door.Answer + (_door.Creator ? ", creator" : ""));
+            if (!_door.Creator)
+            {
+                _engineNeedsRank = door.Answer != DoorAnswer.Closed;
+                Say(door.Answer == DoorAnswer.Closed ? door.Message : "Brumm: \"The Burrow Engine is for creators. Ask for the Creator rank on our Discord.\"", true);
+                return;
+            }
+            BurrowReady ready = await Task.Run(() => _engine.PrepareAsync((message, percent) =>
+                Dispatcher.BeginInvoke(() => { if (_working) { _engineMessage = message; Show(_message, percent); } }), _windowLifetime.Token));
+            _engineVersion = ready.Version;
+            _logs.Add($"Burrow Engine {ready.Version.Version}: {ready.Message}");
+            _working = false;
+            Process process;
+            try
+            {
+                process = Process.Start(new ProcessStartInfo(ready.Executable) { WorkingDirectory = AppPaths.EngineRoot, UseShellExecute = false })
+                    ?? throw new IOException("Windows did not start the Burrow Engine.");
+            }
+            catch (System.ComponentModel.Win32Exception error) { throw new IOException("Windows did not let the Burrow Engine start: " + error.Message, error); }
+            _engineRunning = true;
+            Say(ready.Offline ? ready.Message : "Have fun making!");
+            _ = WatchEngineAsync(process);
+        }
+        catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            _logs.Add("Burrow Engine: " + error);
+            Say(error.Message, true);
+        }
+        finally { _working = false; _percent = null; _busy.Release(); SendState(); }
+    }
+
+    private async Task WatchEngineAsync(Process process)
+    {
+        using (process)
+        {
+            try
+            {
+                await process.WaitForExitAsync(_windowLifetime.Token);
+                _logs.Add("The Burrow Engine was closed (code " + process.ExitCode + ").");
+            }
+            catch (OperationCanceledException) { return; }
+            _engineRunning = false;
+            _engineMessage = "Welcome back.";
+            SendState();
+        }
+    }
+
     private bool Told(DoorResult door)
     {
         _needsRank = door.Answer is DoorAnswer.Guest or DoorAnswer.NoRank;
@@ -248,7 +317,13 @@ public partial class MainWindow : Window
         needsRank = _needsRank,
         needsJoin = _needsJoin,
         name = _door.Name,
-        oldMinecraft = AppPaths.OldMinecraftFiles is not null
+        oldMinecraft = AppPaths.OldMinecraftFiles is not null,
+        engineInstalled = _engineVersion?.Version,
+        engineMessage = _engineMessage,
+        engineRunning = _engineRunning,
+        engineTrouble = _engineTrouble,
+        engineNeedsRank = _engineNeedsRank,
+        creator = _door.Creator
     });
 
     private async Task CheckLauncherUpdateAsync(bool force = false)

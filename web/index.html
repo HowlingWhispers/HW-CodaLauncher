@@ -12,6 +12,8 @@
   <div class="brand"><div class="mark"><img src="assets/art/coda.png" alt=""></div><div><b>CODA</b><small>Howling Whispers</small></div></div>
   <span class="label">GAMES</span>
   <button class="nav active" data-view="game"><i class="burrow-icon" aria-hidden="true"></i><span>Project Burrow<small id="installed">Not installed yet</small></span></button>
+  <span class="label">MAKE</span>
+  <button class="nav" data-view="engine"><i class="engine-icon" aria-hidden="true"></i><span>Burrow Engine<small id="engine-installed">For creators</small></span></button>
   <div class="foot">
     <button class="nav" data-view="accounts"><span>Accounts</span></button>
     <button class="nav" data-view="log"><span>Log</span></button>
@@ -47,6 +49,30 @@
       <p>The Minecraft games are no longer in this launcher. Your worlds are still on this PC, nothing was deleted.</p>
       <button id="open-old-minecraft">Show the files</button>
     </div>
+  </section>
+  <section class="view" id="engine" hidden>
+    <div class="hero engine-hero">
+      <div class="title"><h1>Burrow Engine</h1><p>Make your own game: shape a planet, make its blocks, and walk on it.</p></div>
+      <img class="brumm-stand" src="assets/art/brumm.png" alt="Brumm, the doorkeeper">
+    </div>
+    <div class="play-bar">
+      <button id="open-engine" class="play">OPEN</button>
+      <div class="status">
+        <p id="engine-message" role="status" aria-live="polite">For who has the Creator rank on our Discord.</p>
+        <div id="engine-bar" class="bar" hidden><i id="engine-bar-fill"></i></div>
+      </div>
+    </div>
+    <div id="engine-needs-rank" class="notice" hidden>
+      <p>The Burrow Engine is for creators. Ask for the Creator rank on our Discord.</p>
+      <button id="engine-discord">Open our Discord</button>
+    </div>
+    <h2>What you can do</h2>
+    <div class="news"><article><h3>A first version</h3><ul>
+      <li>Planet: mountains, sea, warmth, rain, caves and trees, with the map changing as you click.</li>
+      <li>Blocks: change how every block looks and sounds, and add your own.</li>
+      <li>Try it: walk, dig and build on your planet.</li>
+      <li>Your games are saved in Documents, in the folder Burrow Engine.</li>
+    </ul></article></div>
   </section>
   <!-- Discord works. The others are places kept for later: they do nothing and send nothing. -->
   <section class="view" id="accounts" hidden>

@@ -11,6 +11,8 @@ Up to version 0.9.0 it also had the Minecraft games (H.O.W.L.). Those are discon
 - `BurrowGame.cs` gets the game from [Project-Burrow-Releases](https://github.com/HowlingWhispers/Project-Burrow-Releases/releases). `burrow.json` there says which version is newest.
   It is signed, and the game must fit the size and SHA-256 in it. Anything else is refused, and it never goes back to an older version.
   The game is in `%LOCALAPPDATA%\HowlingWhispers\ProjectBurrow`. Saves are not: the game keeps those in the user's own `Saved Games`.
+- `Doorkeeper.cs` signs in with Discord and fetches the pass the game asks for. Only people with the Tester rank on our Discord server get one.
+  Try it without Discord with `brumm_test.py serve` from the game's own (private) code, and `-- --door <Brumm> <Discord>` below.
 - `SelfUpdater.cs` updates the launcher itself from this repository's releases. It checks the SHA-256, tries the new one first, and puts the old one back if it does not start.
   Those updates are not signed yet.
 - `MainWindow.xaml.cs` is the window, `web/` the page in it.

@@ -29,6 +29,7 @@ main{overflow:auto;padding:26px 34px 40px;background:radial-gradient(ellipse at 
 .title{position:absolute;left:20px;top:20px;max-width:440px;padding:12px 20px 14px;background:linear-gradient(135deg,#0b1634e0,#0e1d40c0);border:1px solid #9fe3ff40;border-radius:12px}
 .title h1{font-size:50px;line-height:1;text-shadow:0 2px 0 #0a1228}
 .title p{margin:6px 0 0;color:#c9d6f2}
+.brumm-stand{position:absolute;left:26px;bottom:0;width:112px;image-rendering:pixelated;filter:drop-shadow(0 6px 0 #0006)}
 .coda{position:absolute;right:26px;bottom:0;width:104px;image-rendering:pixelated;filter:drop-shadow(0 6px 0 #0006)}
 .play-bar{display:flex;gap:22px;align-items:center;margin-top:18px;padding:18px 20px;background:var(--glass);border:1px solid var(--line);border-radius:14px}
 .play{min-width:210px;padding:8px 34px;font:400 34px/1.2 var(--px);letter-spacing:.06em;border:0;border-radius:12px;background:linear-gradient(180deg,#9ff7dc,#5fd8c9 55%,#3fb6d8);color:#04201f;box-shadow:0 5px 0 #1f6f86}
@@ -56,5 +57,5 @@ pre{height:calc(100vh - 230px);margin:0;overflow:auto;padding:14px;font:12px/1.6
 .accounts p{margin:6px 0 16px;color:var(--muted)}
 .accounts .works{border-style:solid}
 .play.long{font-size:20px;letter-spacing:0}
-.brumm{width:76px;height:76px;border-radius:12px;border:1px solid var(--line);flex:none}
+.brumm{width:76px;height:76px;border-radius:12px;border:1px solid var(--line);flex:none;object-fit:cover;object-position:50% 0;image-rendering:pixelated;background:#16284f}
 #needs-rank{margin-top:18px}

@@ -5,5 +5,5 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-  <ItemGroup><Compile Include="..\..\BurrowGame.cs" /><Compile Include="..\..\Doorkeeper.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="..\..\BurrowGame.cs" /><Compile Include="..\..\Doorkeeper.cs" /><Compile Include="..\..\BurrowPlanets.cs" /></ItemGroup>
 </Project>

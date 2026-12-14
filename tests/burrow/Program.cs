@@ -221,6 +221,32 @@ try
     r = await Try(); Check(r.Ready is null && r.Error.Contains("internet"), "a page that never answers: gives up");
 }
 finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+// Your planets: read from the game's save folder, only names the game itself gives, newest first. Join and world arguments.
+{
+    string place = Path.Combine(Path.GetTempPath(), "burrow-planets-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(place);
+    try
+    {
+        Check(BurrowPlanets.Find(Path.Combine(place, "not there")).Count == 0, "no save folder is no planets, and no trouble");
+        string[] good = ["planet 7.burrow", "planet 12 sea 40 size 4.burrow", "planet 3 mountains 200.burrow"];
+        string[] wrong = ["planet 7.burrow.bak", "planet .burrow", "planet 7 sea.burrow", "settings.txt", "planet 7 Sea 40.burrow", "planet 7 sea -4.burrow", "planet 8 sea 40\".burrow"];
+        int age = 0;
+        foreach (string n in good) { File.WriteAllText(Path.Combine(place, n), "x"); File.SetLastWriteTime(Path.Combine(place, n), DateTime.Now.AddHours(-++age)); }
+        foreach (string n in wrong) try { File.WriteAllText(Path.Combine(place, n), "x"); } catch (Exception e) when (e is IOException or ArgumentException) { }
+        var found = BurrowPlanets.Find(place);
+        Check(found.Select(f => f.File).SequenceEqual(good), "the three planets are found, newest first, and nothing else");
+        Check(found[1].Title == "Planet 12" && found[1].Detail == "sea 40 · size x4" && found[0].Detail == "", "names are said plainly");
+        Check(BurrowPlanets.IsThere(place, "planet 7.burrow") && !BurrowPlanets.IsThere(place, "planet 9.burrow") && !BurrowPlanets.IsThere(place, "..\\planet 7.burrow"),
+            "only a planet that is in the folder can be started");
+        Check(BurrowPlanets.WorldArguments("planet 12 sea 40 size 4.burrow").SequenceEqual(["--world", "planet 12 sea 40 size 4.burrow"]), "a planet is started with --world and its file");
+        Check(BurrowPlanets.JoinArguments(BurrowPlanets.TestServer, " Tony ").SequenceEqual(["--join", "thehowlingwhispers.com:24570", "--name", "Tony"])
+            && BurrowPlanets.JoinArguments(BurrowPlanets.TestServer, "").SequenceEqual(["--join", "thehowlingwhispers.com:24570"]), "joining gives the test server, and the Discord name if there is one");
+        Check(!BurrowPlanets.Knows("0.15") && !BurrowPlanets.Knows(null) && !BurrowPlanets.Knows("x") && BurrowPlanets.Knows("0.16") && BurrowPlanets.Knows("0.16.2") && BurrowPlanets.Knows("1.0"),
+            "only a game that knows --join and --world gets them");
+    }
+    finally { Directory.Delete(place, true); }
+}
+
 Console.WriteLine(bad == 0 ? "All checks passed" : bad + " checks FAILED");
 return bad;
 

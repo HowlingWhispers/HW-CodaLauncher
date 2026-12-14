@@ -32,7 +32,10 @@
       <img class="coda" src="assets/art/coda.png" alt="Coda">
     </div>
     <div class="play-bar">
-      <button id="play" class="play" disabled>PLAY</button>
+      <div class="buttons">
+        <button id="play" class="play" disabled>PLAY</button>
+        <button id="join" class="join" hidden title="Starts the game straight on the Project Burrow test server">JOIN SERVER</button>
+      </div>
       <img id="brumm" class="brumm" src="assets/art/brumm.png" alt="Brumm, the doorkeeper" hidden>
       <div class="status">
         <p id="message" role="status" aria-live="polite">Waking up…</p>
@@ -42,6 +45,11 @@
     <div id="needs-rank" class="notice" hidden>
       <p id="needs-rank-text">Only testers can play right now. Ask for the Tester rank on our Discord.</p>
       <button id="open-discord">Open our Discord</button>
+    </div>
+    <div id="worlds" hidden>
+      <h2>Your planets</h2>
+      <p class="hint" id="worlds-hint">Start one straight from here, no menus.</p>
+      <div id="planets" class="planets"></div>
     </div>
     <h2 id="news-title" hidden>What is new</h2>
     <div id="news" class="news"></div>

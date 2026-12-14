@@ -33,6 +33,8 @@ public partial class MainWindow : Window
     private string _message = "";
     private int? _percent;
     private bool _working, _running, _trouble, _needsRank, _needsJoin;
+    private List<BurrowPlanet> _planets = [];
+    private readonly string _saves = BurrowPlanets.SavesFolder();
 
     // What the page shows about the Burrow Engine
     private BurrowVersion? _engineVersion;
@@ -46,7 +48,7 @@ public partial class MainWindow : Window
         _logs.LineAdded += line => Dispatcher.BeginInvoke(() => { if (_uiReady) Send(new { type = "log", line }); });
         Loaded += OnLoaded;
         _updateTimer.Tick += async (_, _) => await CheckLauncherUpdateAsync();
-        Activated += async (_, _) => { if (_uiReady) await CheckLauncherUpdateAsync(); };
+        Activated += async (_, _) => { if (_uiReady) { LookForPlanets(); SendState(); await CheckLauncherUpdateAsync(); } };
         Closed += (_, _) => { _updateTimer.Stop(); _windowLifetime.Cancel(); };
     }
 
@@ -57,6 +59,7 @@ public partial class MainWindow : Window
             _logs.Add("CodaLauncher " + App.LauncherVersion + " starting.");
             _version = _game.FindInstalled();
             _engineVersion = _engine.FindInstalled();
+            LookForPlanets();
             Browser.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x0a, 0x12, 0x28);
             Directory.CreateDirectory(AppPaths.WebViewData);
             var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: AppPaths.WebViewData);
@@ -99,6 +102,17 @@ public partial class MainWindow : Window
                 case "play":
                     await GameAsync(start: true);
                     break;
+                case "joinServer" or "playPlanet" when !BurrowPlanets.Knows(_version?.Version):
+                    Show("This needs a newer Project Burrow. Press Play to get it.");
+                    break;
+                case "joinServer":                                   // straight onto our test server, no menus
+                    await GameAsync(start: true, BurrowPlanets.JoinArguments(BurrowPlanets.TestServer, _door.Name), "Off to the test server…");
+                    break;
+                case "playPlanet":                                   // straight onto one of your own planets
+                    string file = doc.RootElement.TryGetProperty("file", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString()! : "";
+                    if (BurrowPlanets.IsThere(_saves, file)) await GameAsync(start: true, BurrowPlanets.WorldArguments(file), "Off to " + BurrowPlanets.Describe(file)!.Value.Title + "…");
+                    else { LookForPlanets(); Show("That planet is not there any more."); }
+                    break;
                 case "openEngine":
                     await EngineAsync();
                     break;
@@ -136,7 +150,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Gets the newest version of the game, and starts it if asked.</summary>
-    private async Task GameAsync(bool start)
+    private async Task GameAsync(bool start, string[]? arguments = null, string going = "Have fun!")
     {
         if (_running || !await _busy.WaitAsync(0)) return;
         try
@@ -157,7 +171,7 @@ public partial class MainWindow : Window
             DoorResult door;
             try { door = await _door.EnterAsync(_windowLifetime.Token); }
             finally { _working = false; }
-            if (Told(door)) Start(ready);
+            if (Told(door)) Start(ready, arguments ?? [], going);
         }
         catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
         catch (Exception error)
@@ -260,20 +274,22 @@ public partial class MainWindow : Window
         return door.Answer == DoorAnswer.In;
     }
 
-    private void Start(BurrowReady ready)
+    private void Start(BurrowReady ready, string[] arguments, string going)
     {
         Process process;
         try
         {
-            process = Process.Start(new ProcessStartInfo(ready.Executable) { WorkingDirectory = AppPaths.BurrowRoot, UseShellExecute = false })
-                ?? throw new IOException("Windows did not start the game.");
+            var how = new ProcessStartInfo(ready.Executable) { WorkingDirectory = AppPaths.BurrowRoot, UseShellExecute = false };
+            foreach (string a in arguments) how.ArgumentList.Add(a);          // each one quoted as it should be
+            if (arguments.Length > 0) _logs.Add("Starting the game with: " + string.Join(" ", arguments.Select(a => a.Contains(' ') ? "\"" + a + "\"" : a)));
+            process = Process.Start(how) ?? throw new IOException("Windows did not start the game.");
         }
         catch (System.ComponentModel.Win32Exception error)
         {
             throw new IOException("Windows did not let the game start: " + error.Message, error);
         }
         _running = true;
-        Show("Have fun!");
+        Show(going);
         _ = WatchAsync(process);
     }
 
@@ -292,10 +308,13 @@ public partial class MainWindow : Window
             catch (OperationCanceledException) { return; }            // the launcher closed first; the game goes on
             catch (InvalidOperationException) { }                     // it was closed before it had a window
             _running = false;
+            LookForPlanets();
             Show("Welcome back.");
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         }
     }
+
+    private void LookForPlanets() => _planets = BurrowPlanets.Find(_saves);
 
     private void Show(string message, int? percent = null) { _message = message; _percent = percent; SendState(); }
 
@@ -323,7 +342,10 @@ public partial class MainWindow : Window
         engineRunning = _engineRunning,
         engineTrouble = _engineTrouble,
         engineNeedsRank = _engineNeedsRank,
-        creator = _door.Creator
+        creator = _door.Creator,
+        startsDirect = BurrowPlanets.Knows(_version?.Version),
+        planets = _planets.Select(p => new { file = p.File, title = p.Title, detail = p.Detail, played = p.Played.ToString("yyyy-MM-dd  HH:mm") }),
+        servers = BurrowPlanets.Servers.Select(v => new { name = v.Name, address = v.Address })
     });
 
     private async Task CheckLauncherUpdateAsync(bool force = false)

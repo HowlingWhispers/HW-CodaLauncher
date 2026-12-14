@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const post=action=>window.chrome.webview.postMessage({action});
+const post=(action,more)=>window.chrome.webview.postMessage({action,...more});
 let newsShown='', mainAction='play', engineAction='openEngine', signedIn=false;
 
 document.querySelectorAll('.nav').forEach(button=>button.onclick=()=>{
@@ -8,6 +8,7 @@ document.querySelectorAll('.nav').forEach(button=>button.onclick=()=>{
   document.querySelectorAll('.view').forEach(view=>view.hidden=view.id!==button.dataset.view);
 });
 $('play').onclick=()=>{ $('play').disabled=true; post(mainAction); };
+$('join').onclick=()=>{ $('join').disabled=true; post('joinServer'); };
 $('discord').onclick=()=>{ post(signedIn?'signOut':mainAction); if(!signedIn) document.querySelector('[data-view=game]').click(); };
 $('open-discord').onclick=()=>post('openDiscord');
 $('engine-discord').onclick=()=>post('openDiscord');
@@ -37,6 +38,11 @@ function render(s){
   $('discord-who').textContent=s.signedIn?'Signed in'+(s.name?' as '+s.name:'')+'.':'You are not signed in.';
   $('discord').textContent=s.signedIn?'Sign out':'Sign in';
   $('discord').disabled=s.working||s.running||s.signingIn||!s.installed;
+  const ready=s.installed&&s.signedIn&&!s.signingIn&&s.startsDirect, busy=s.working||s.running||s.launcherUpdating;
+  $('join').hidden=!ready;
+  $('worlds').hidden=!s.startsDirect;
+  $('join').disabled=busy;
+  showPlanets(s.planets||[],ready,busy);
   $('message').textContent=s.message;
   $('message').classList.toggle('trouble',s.trouble&&!s.running);
   $('bar').hidden=!s.working||s.percent==null;
@@ -63,6 +69,24 @@ function render(s){
     n.text.split('\n').filter(Boolean).forEach(line=>add(list,'li',line.replace(/^- /,'')));
     article.append(list);
     return article;
+  }));
+}
+let planetsShown='';
+function showPlanets(planets,ready,busy){
+  if(!planets.length) $('worlds').hidden=true;
+  const key=JSON.stringify([planets,ready,busy]);
+  if(key===planetsShown) return;
+  planetsShown=key;
+  $('worlds-hint').textContent=ready?'Start one straight from here, no menus.':'Sign in with Discord first, then you can start them from here.';
+  $('planets').replaceChildren(...planets.map(p=>{
+    const card=document.createElement('article');
+    add(card,'h3',p.title);
+    add(card,'p',p.detail||'a normal planet').className='detail';
+    add(card,'time','Last played '+p.played);
+    const go=add(card,'button','Play');
+    go.disabled=!ready||busy;
+    go.onclick=()=>{ go.disabled=true; post('playPlanet',{file:p.file}); };
+    return card;
   }));
 }
 window.chrome.webview.addEventListener('message',e=>{

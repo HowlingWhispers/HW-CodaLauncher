@@ -16,7 +16,7 @@ Up to version 0.9.0 it also had the Minecraft games (H.O.W.L.). Those are discon
 - `SelfUpdater.cs` updates the launcher itself from this repository's releases. It checks the SHA-256, tries the new one first, and puts the old one back if it does not start.
   Those updates are not signed yet.
 - `BurrowPlanets.cs` lists the player's own planets (only read, from `Saved Games\Burrow`) and starts the game straight onto one (`--world <file>`) or onto the
-  test server (`--join <address> --name <Discord name>`). Only a game from 0.16 on gets these words; an older one would misread them.
+  test server (`--join <address> --name <Discord name>`). Only a game from the 16th release on (0.4.4) gets these words; an older one would misread them.
 - `MainWindow.xaml.cs` is the window, `web/` the page in it.
 
 ## Try it

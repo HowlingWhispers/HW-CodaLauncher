@@ -21,8 +21,10 @@ internal static partial class BurrowPlanets
     internal static IReadOnlyList<BurrowServer> Servers => [TestServer];
 
     /// <summary>The first game that knows --join and --world. An older one takes the words for a planet number or a test, so it gets none.</summary>
-    internal static readonly Version FirstGameThatKnows = new(0, 16);
-    internal static bool Knows(string? gameVersion) => Version.TryParse(gameVersion, out var v) && v >= FirstGameThatKnows;
+    // Counted by the release's number (16: the 16th release), not by its version: the versions were renumbered once
+    // (0.16 became 0.4.4), and the numbers never change.
+    internal const int FirstGameThatKnows = 16;
+    internal static bool Knows(int? releaseNumber) => releaseNumber >= FirstGameThatKnows;
 
     /// <summary>Newest first. Only names the game itself would give, so nothing else is ever handed to it.</summary>
     internal static List<BurrowPlanet> Find(string folder)

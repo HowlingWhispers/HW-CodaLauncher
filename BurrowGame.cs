@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace HowlingWhispers.CodaLauncher;
 
-internal sealed record BurrowNews(string Date, string Title, string Text);
+internal sealed record BurrowNews(string Date, string Title, string Text);     // Date: since the renumbering it holds the version, e.g. "0.5.0"
 internal sealed record BurrowVersion(int Schema, int Number, string Version, long Size, string Sha256, List<BurrowNews> News);
 internal sealed record BurrowReady(BurrowVersion Version, string Executable, string Message, bool Updated, bool Offline);
 /// <summary>What is fetched: the program, where its note is, and the start of its versions' tags on the download page.</summary>

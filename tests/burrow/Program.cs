@@ -241,7 +241,7 @@ finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
         Check(BurrowPlanets.WorldArguments("planet 12 sea 40 size 4.burrow").SequenceEqual(["--world", "planet 12 sea 40 size 4.burrow"]), "a planet is started with --world and its file");
         Check(BurrowPlanets.JoinArguments(BurrowPlanets.TestServer, " Tony ").SequenceEqual(["--join", "thehowlingwhispers.com:24570", "--name", "Tony"])
             && BurrowPlanets.JoinArguments(BurrowPlanets.TestServer, "").SequenceEqual(["--join", "thehowlingwhispers.com:24570"]), "joining gives the test server, and the Discord name if there is one");
-        Check(!BurrowPlanets.Knows("0.15") && !BurrowPlanets.Knows(null) && !BurrowPlanets.Knows("x") && BurrowPlanets.Knows("0.16") && BurrowPlanets.Knows("0.16.2") && BurrowPlanets.Knows("1.0"),
+        Check(!BurrowPlanets.Knows(15) && !BurrowPlanets.Knows(null) && !BurrowPlanets.Knows(0) && BurrowPlanets.Knows(16) && BurrowPlanets.Knows(17) && BurrowPlanets.Knows(40),
             "only a game that knows --join and --world gets them");
     }
     finally { Directory.Delete(place, true); }

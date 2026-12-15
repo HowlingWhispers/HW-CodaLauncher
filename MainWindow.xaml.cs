@@ -102,7 +102,7 @@ public partial class MainWindow : Window
                 case "play":
                     await GameAsync(start: true);
                     break;
-                case "joinServer" or "playPlanet" when !BurrowPlanets.Knows(_version?.Version):
+                case "joinServer" or "playPlanet" when !BurrowPlanets.Knows(_version?.Number):
                     Show("This needs a newer Project Burrow. Press Play to get it.");
                     break;
                 case "joinServer":                                   // straight onto our test server, no menus
@@ -343,7 +343,7 @@ public partial class MainWindow : Window
         engineTrouble = _engineTrouble,
         engineNeedsRank = _engineNeedsRank,
         creator = _door.Creator,
-        startsDirect = BurrowPlanets.Knows(_version?.Version),
+        startsDirect = BurrowPlanets.Knows(_version?.Number),
         planets = _planets.Select(p => new { file = p.File, title = p.Title, detail = p.Detail, played = p.Played.ToString("yyyy-MM-dd  HH:mm") }),
         servers = BurrowPlanets.Servers.Select(v => new { name = v.Name, address = v.Address })
     });

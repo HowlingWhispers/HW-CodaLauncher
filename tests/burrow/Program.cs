@@ -168,6 +168,8 @@ try
 
     net.Asked.Clear(); r = await Try();
     Check(r.Ready is { Updated: false, Offline: false } && net.Asked.Count == 1, "has it already: downloads nothing");
+    Check(Game().Read(Note(5, "0.7.5.1", one)).Version == "0.7.5.1" && Game().Read(Note(5, "0.7.5.1.2", one)).Version == "0.7.5.1.2", "a hotfix version with four or five numbers is fine");
+    try { Game().Read(Note(5, "0.7.5.1.2.3", one)); Check(false, "six numbers are refused"); } catch (InvalidDataException) { Check(true, "six numbers are refused"); }
 
     net.Note = Note(2, "0.2", two); net.Games["0.2"] = two;
     r = await Try(); Check(r.Ready is { Updated: true, Version.Number: 2 } && Has(two), "updates to the next version");

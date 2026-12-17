@@ -464,14 +464,14 @@ internal static class SelfUpdater
             var core = raw.Split('-', 2)[0];
             return core.Split('.')
                 .Select(x => int.TryParse(x, out var n) ? n : 0)
-                .Concat([0, 0, 0])
-                .Take(3)
+                .Concat([0, 0, 0, 0, 0])
+                .Take(5)
                 .ToArray();
         }
 
         var a = Parts(left);
         var b = Parts(right);
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 5; i++)
         {
             var cmp = a[i].CompareTo(b[i]);
             if (cmp != 0) return cmp;

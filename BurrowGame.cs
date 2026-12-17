@@ -217,6 +217,6 @@ internal sealed partial class BurrowGame
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    [GeneratedRegex(@"\A[0-9]{1,5}(\.[0-9]{1,5}){1,2}\z")] private static partial Regex VersionPattern();
+    [GeneratedRegex(@"\A[0-9]{1,5}(\.[0-9]{1,5}){1,4}\z")] private static partial Regex VersionPattern();
     [GeneratedRegex(@"\A[0-9a-f]{64}\z")] private static partial Regex Sha256Pattern();
 }

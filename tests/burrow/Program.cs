@@ -241,7 +241,7 @@ finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
         Check(BurrowPlanets.IsThere(place, "planet 7.burrow") && !BurrowPlanets.IsThere(place, "planet 9.burrow") && !BurrowPlanets.IsThere(place, "..\\planet 7.burrow"),
             "only a planet that is in the folder can be started");
         Check(BurrowPlanets.WorldArguments("planet 12 sea 40 size 4.burrow").SequenceEqual(["--world", "planet 12 sea 40 size 4.burrow"]), "a planet is started with --world and its file");
-        Check(BurrowPlanets.JoinArguments(BurrowPlanets.TestServer, " Tony ").SequenceEqual(["--join", "thehowlingwhispers.com:24570", "--name", "Tony"])
+        Check(BurrowPlanets.JoinArguments(BurrowPlanets.TestServer, " Player ").SequenceEqual(["--join", "thehowlingwhispers.com:24570", "--name", "Player"])
             && BurrowPlanets.JoinArguments(BurrowPlanets.TestServer, "").SequenceEqual(["--join", "thehowlingwhispers.com:24570"]), "joining gives the test server, and the Discord name if there is one");
         Check(!BurrowPlanets.Knows(15) && !BurrowPlanets.Knows(null) && !BurrowPlanets.Knows(0) && BurrowPlanets.Knows(16) && BurrowPlanets.Knows(17) && BurrowPlanets.Knows(40),
             "only a game that knows --join and --world gets them");

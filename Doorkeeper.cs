@@ -15,7 +15,7 @@ internal sealed record DoorResult(DoorAnswer Answer, string Message);
 
 /// <summary>
 /// Signs in with Discord and fetches the pass the game asks for. Discord's answer comes back to this PC only
-/// (127.0.0.1), and goes to Brumm on our own server, who asks Discord for one thing: the rank on our Discord server.
+/// (127.0.0.1), and goes to Brumm on our own server, who asks Discord who you are and gives the pass. Everybody gets one; the answers about ranks are only for a door that is set to let in some ranks.
 /// The password stays with Discord. What is kept here is a word from Discord that only works for this, locked to the Windows user.
 /// </summary>
 internal sealed class Doorkeeper
@@ -53,7 +53,7 @@ internal sealed class Doorkeeper
     /// <summary>A fresh pass for who signed in before. Without internet the pass that is here will do until it runs out.</summary>
     internal Task<DoorResult> EnterAsync(CancellationToken ct) =>
         _kept is { } kept ? AskAsync(new { refresh = kept.Refresh }, ct)
-            : Task.FromResult(new DoorResult(DoorAnswer.SignIn, "Brumm: \"Who are you? Sign in with Discord, then I can see if you are a tester.\""));
+            : Task.FromResult(new DoorResult(DoorAnswer.SignIn, "Brumm: \"Who are you? Sign in with Discord, then you can go in.\""));
 
     /// <summary>Opens Discord in the browser and waits until you come back.</summary>
     internal async Task<DoorResult> SignInAsync(Action<string> openBrowser, CancellationToken ct)
@@ -151,7 +151,7 @@ internal sealed class Doorkeeper
         {
             case "ok":
                 Write(_passFile, Encoding.ASCII.GetBytes(pass));
-                return new DoorResult(DoorAnswer.In, $"Brumm: \"Welcome, {(Name != "" ? Name : "tester")}. Go on in.\"");
+                return new DoorResult(DoorAnswer.In, $"Brumm: \"Welcome, {(Name != "" ? Name : "traveller")}. Go on in.\"");
             case "rank":
                 Delete(_passFile);
                 return new DoorResult(DoorAnswer.NoRank, "Brumm: \"You are not on my list. Ask for the Tester rank on our Discord, then come back.\"");
